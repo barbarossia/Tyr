@@ -1,0 +1,330 @@
+# 06 — Data and Cache
+
+One Postgres database serves both environments and both services. The harness owns writes;
+the API owns catalog reads; the schema is the contract between them.
+
+## 1. Schema overview
+
+```mermaid
+erDiagram
+  visitors ||--o{ sessions : "owns"
+  visitors ||--o{ preferences : "has"
+  sessions ||--o{ turns : "contains"
+  sessions ||--o{ checkpoints : "pins"
+  sessions ||--o{ retrieval_events : "records"
+  products ||--o{ product_embeddings : "indexed as"
+  policy_documents ||--o{ policy_passages : "splits into"
+  policy_passages ||--o{ policy_passage_embeddings : "indexed as"
+  embedding_models ||--o{ product_embeddings : "vectors"
+  embedding_models ||--o{ policy_passage_embeddings : "vectors"
+```
+
+Two roles: `tyr_app` (read/write on every table, used only by the harness) and `tyr_api`
+(`SELECT` on every table plus `INSERT/UPDATE` on `visitors`, used only by the API). The API's
+single write is the visitor row created when the cookie is minted; it never writes conversation
+state.
+
+## 2. DDL
+
+```sql
+CREATE EXTENSION IF NOT EXISTS vector;
+
+CREATE SCHEMA IF NOT EXISTS tyr;
+
+CREATE TABLE tyr.schema_migrations (
+  version     integer PRIMARY KEY,
+  name        text NOT NULL,
+  applied_at  timestamptz NOT NULL DEFAULT now(),
+  checksum    text NOT NULL
+);
+
+-- ---------- identity ----------
+CREATE TABLE tyr.visitors (
+  visitor_id   uuid PRIMARY KEY,
+  first_seen_at timestamptz NOT NULL DEFAULT now(),
+  last_seen_at  timestamptz NOT NULL DEFAULT now()
+);
+
+-- ---------- conversation ----------
+CREATE TABLE tyr.sessions (
+  session_id        uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  visitor_id        uuid NOT NULL REFERENCES tyr.visitors(visitor_id),
+  status            text NOT NULL DEFAULT 'active' CHECK (status IN ('active','closed')),
+  revision          integer NOT NULL DEFAULT 0 CHECK (revision >= 0),
+  active_skill      text,
+  workflow_version  text,
+  collected_fields  jsonb NOT NULL DEFAULT '{}'::jsonb,
+  pending_question  jsonb,
+  created_at        timestamptz NOT NULL DEFAULT now(),
+  updated_at        timestamptz NOT NULL DEFAULT now(),
+  closed_at         timestamptz
+);
+CREATE INDEX sessions_by_visitor ON tyr.sessions (visitor_id, updated_at DESC);
+
+CREATE TABLE tyr.turns (
+  session_id    uuid NOT NULL REFERENCES tyr.sessions(session_id) ON DELETE CASCADE,
+  turn_id       uuid NOT NULL,
+  seq           integer NOT NULL,
+  role          text NOT NULL CHECK (role IN ('user','assistant')),
+  text          text NOT NULL,
+  citations     jsonb NOT NULL DEFAULT '[]'::jsonb,
+  products      jsonb NOT NULL DEFAULT '[]'::jsonb,
+  fallback      text,
+  request_id    text NOT NULL,
+  request_hash  text NOT NULL,           -- sha256(message) for turn_id reuse detection
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (session_id, turn_id),
+  UNIQUE (session_id, seq)
+);
+CREATE INDEX turns_by_session_seq ON tyr.turns (session_id, seq);
+
+CREATE TABLE tyr.checkpoints (
+  checkpoint_id    uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  session_id       uuid NOT NULL REFERENCES tyr.sessions(session_id) ON DELETE CASCADE,
+  skill            text NOT NULL,
+  workflow_version text NOT NULL,
+  state            text NOT NULL CHECK (state IN ('collecting','answering')),
+  fields           jsonb NOT NULL DEFAULT '{}'::jsonb,
+  pending_question jsonb,
+  superseded_by    uuid REFERENCES tyr.checkpoints(checkpoint_id),
+  created_at       timestamptz NOT NULL DEFAULT now(),
+  updated_at       timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX one_active_checkpoint
+  ON tyr.checkpoints (session_id) WHERE superseded_by IS NULL;
+
+CREATE TABLE tyr.preferences (
+  visitor_id uuid NOT NULL REFERENCES tyr.visitors(visitor_id),
+  key        text NOT NULL CHECK (key IN ('preferredSpecies','preferredCategory','preferredBudgetCents')),
+  value      jsonb NOT NULL,
+  source     text NOT NULL DEFAULT 'explicit' CHECK (source = 'explicit'),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (visitor_id, key)
+);
+
+CREATE TABLE tyr.retrieval_events (
+  event_id      bigserial PRIMARY KEY,
+  request_id    text NOT NULL,
+  session_id    uuid NOT NULL REFERENCES tyr.sessions(session_id) ON DELETE CASCADE,
+  turn_id       uuid NOT NULL,
+  kind          text NOT NULL CHECK (kind IN ('product','policy')),
+  query         text NOT NULL,
+  filters       jsonb NOT NULL DEFAULT '{}'::jsonb,
+  evidence_ids  text[] NOT NULL,
+  created_at    timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX retrieval_by_turn ON tyr.retrieval_events (session_id, turn_id);
+
+-- ---------- catalog and policy ----------
+CREATE TABLE tyr.products (
+  product_id   text PRIMARY KEY,
+  name         text NOT NULL,
+  species      text[] NOT NULL CHECK (species <@ ARRAY['cat','dog','bird','fish','small-pet']),
+  category     text NOT NULL CHECK (category IN ('toy','food','bed','litter','grooming','travel')),
+  price_cents  integer NOT NULL CHECK (price_cents > 0),
+  currency     char(3) NOT NULL DEFAULT 'USD',
+  in_stock     boolean NOT NULL DEFAULT true,
+  summary      text NOT NULL,
+  image_alt    text NOT NULL,
+  attributes   jsonb NOT NULL DEFAULT '{}'::jsonb
+);
+CREATE INDEX products_eligibility ON tyr.products (category, price_cents) INCLUDE (species, in_stock);
+
+CREATE TABLE tyr.policy_documents (
+  doc_id     text PRIMARY KEY,
+  title      text NOT NULL,
+  topic      text NOT NULL CHECK (topic IN ('returns','shipping','food','grooming')),
+  version    text NOT NULL,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE tyr.policy_passages (
+  passage_id text PRIMARY KEY,
+  doc_id     text NOT NULL REFERENCES tyr.policy_documents(doc_id),
+  ord        integer NOT NULL,
+  heading    text NOT NULL,
+  body       text NOT NULL,
+  UNIQUE (doc_id, ord)
+);
+
+-- ---------- embeddings ----------
+CREATE TABLE tyr.embedding_models (
+  model_id   text PRIMARY KEY,          -- 'text-embedding-3-small', 'deterministic-v1'
+  provider   text NOT NULL,
+  dimension  integer NOT NULL CHECK (dimension = 1536),
+  metric     text NOT NULL DEFAULT 'cosine' CHECK (metric = 'cosine'),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE tyr.product_embeddings (
+  product_id text NOT NULL REFERENCES tyr.products(product_id) ON DELETE CASCADE,
+  model_id   text NOT NULL REFERENCES tyr.embedding_models(model_id),
+  embedding  vector(1536) NOT NULL,
+  PRIMARY KEY (product_id, model_id)
+);
+
+CREATE TABLE tyr.policy_passage_embeddings (
+  passage_id text NOT NULL REFERENCES tyr.policy_passages(passage_id) ON DELETE CASCADE,
+  model_id   text NOT NULL REFERENCES tyr.embedding_models(model_id),
+  embedding  vector(1536) NOT NULL,
+  PRIMARY KEY (passage_id, model_id)
+);
+
+CREATE TABLE tyr.seed_versions (
+  id          integer PRIMARY KEY,
+  checksum    text NOT NULL,
+  applied_at  timestamptz NOT NULL DEFAULT now()
+);
+```
+
+`turns.request_hash` is what lets the harness distinguish "retry of the same turn" (return the
+stored result) from "same `turnId`, different content" (409 `turn_id_reused`).
+
+## 3. Invariants the schema enforces
+
+| Invariant | Mechanism |
+| --- | --- |
+| One active checkpoint per session | Partial unique index `one_active_checkpoint` |
+| One assistant result per turn | `PRIMARY KEY (session_id, turn_id)` |
+| Ordered transcript with no gaps | `UNIQUE (session_id, seq)` |
+| Preferences are visitor-scoped and explicit-only | `PRIMARY KEY (visitor_id, key)`, `CHECK (source = 'explicit')` |
+| Only supported preference keys | `CHECK` on `key` |
+| One embedding per item per model | Composite PK on both embedding tables |
+| Catalog values are valid | `CHECK` constraints on species, category, price |
+
+Writes that need cross-table atomicity (turn + checkpoint + retrieval events + revision bump)
+run in one transaction; no single-row update is done "best effort".
+
+## 4. Vector index policy
+
+- **Model and dimension are recorded, not assumed.** `embedding_models` holds the model ID,
+  dimension, and metric. Startup checks that the configured `EMBEDDING_MODEL` row exists and that
+  its `dimension` equals the harness constant; mismatch fails readiness instead of silently
+  degrading recall.
+- **One index per corpus per model.** Indexes are partial on `model_id` so re-indexing a new model
+  can run alongside the old one:
+
+```sql
+CREATE INDEX product_embeddings_hnsw
+  ON tyr.product_embeddings USING hnsw (embedding vector_cosine_ops)
+  WITH (m = 16, ef_construction = 64)
+  WHERE model_id = 'text-embedding-3-small';
+
+CREATE INDEX policy_embeddings_hnsw
+  ON tyr.policy_passage_embeddings USING hnsw (embedding vector_cosine_ops)
+  WITH (m = 16, ef_construction = 64)
+  WHERE model_id = 'text-embedding-3-small';
+```
+
+The two statements above show the hosted model. The seed job creates the equivalent partial
+index for whichever `model_id` it just loaded (including `deterministic-v1`), so the policy
+corpus is indexed in both profiles and an index is never left pointing at a model with no rows.
+
+- **Catalog ranking is exact over the eligible set** ([05 §5](05-harness-llm-rag.md#5-retrieval-and-ranking)).
+  At demo scale (≤ 500 products) that is a sub-millisecond sort and is strictly more correct than
+  an approximate index. The HNSW index above exists for the policy corpus and as the documented
+  escalation path if the catalog grows.
+- **Escalation path, written down now:** if eligible rows exceed 5,000, rank through the index
+  with `SET LOCAL hnsw.iterative_scan = strict_order` and `hnsw.max_scan_tuples = 40000`, keeping
+  the eligibility CTE as a materialized subquery. Thresholds live in one settings module.
+- **HNSW vs IVFFlat:** HNSW chosen because it needs no training data and the demo seeds after
+  index creation; IVFFlat would need a "create index after data" step and provide worse
+  speed/recall at this size.
+- **Seeding order:** insert rows → generate embeddings → create HNSW indexes. Creating an index
+  over a populated table avoids the empty-graph rebuild and keeps seed time bounded.
+- **Provider-pinned version:** Compose uses `pgvector/pgvector:0.8.7-pg17`; Supabase decides its
+  own extension version, so migration `0001` records `SELECT extversion` into the startup check
+  and M1 verifies it. The DDL uses only features present since 0.7 (`vector`, HNSW, `halfvec`);
+  if Supabase ships an older build, the startup check fails loudly instead of degrading recall.
+
+## 5. Migrations and seed
+
+### Migrations
+
+- Plain SQL files: `db/migrations/0001_init.sql`, `0002_…`, ordered, immutable once merged.
+- A 40-line runner in `harness/app/db/migrations.py` applies pending files inside a transaction,
+  records `version`, `name`, `checksum`, and refuses to start if a previously applied file's
+  checksum changed.
+- **Nothing migrates on application startup in the hosted environment.** Migrations run as a
+  one-shot job from CI against the target database before the container image is promoted
+  ([07 §4](07-build-pipeline.md#4-pipeline-promotion)). In Compose, a `migrate` service runs once and gates
+  the API's readiness.
+- Adding a column: additive only, with a default. Dropping a column requires a two-release
+  sequence (stop writing, then drop) so a rollback of the app image still works.
+
+### Seed
+
+`db/seed/` contains three files:
+
+| File | Content |
+| --- | --- |
+| `products.json` | 24 products across species/category, including the boundary set required by [01](01-overview.md#reviewer-walkthrough--mechanism) |
+| `policies.json` | 4 documents, 11 passages, each passage 60–200 words with a stable `passage_id` |
+| `preferences-fixtures.json` | Test-only; not applied to the demo database |
+
+Seed rules:
+
+1. **Idempotent upsert by primary key**, driven by a checksum of the three files stored in
+   `seed_versions`. Re-running with an unchanged checksum is a no-op (and is what CI asserts).
+2. **Deterministic IDs.** `prod_pounce_mouse`, `pol_returns_60d`. Tests reference these strings;
+   changing one is a deliberate test update.
+3. **The $20 boundary is data, not code.** The seed must contain `$19.99`, `$20.00`, `$21.00`,
+   and one `in_stock = false` item in the cat/toy slice, so both comparator modes are testable
+   (`exclusive` includes 19.99 and excludes 20.00; `inclusive` includes 20.00). A seed test
+   asserts this.
+4. **Embeddings are generated, not committed.** `db/embeddings/seed_embeddings.py` reads the
+   configured provider (hosted or deterministic), writes rows for the active `model_id`, and
+   records the model in `embedding_models` first. It is the only place that knows how seed text
+   becomes a vector.
+5. **Seed never touches `sessions`, `turns`, `checkpoints`, or `preferences`.**
+
+### Volume expectations
+
+| Table | Rows at demo scale |
+| --- | --- |
+| products | 24 |
+| policy_passages | 11 |
+| product_embeddings | 24 × models |
+| sessions / turns | tens per interview, thousands per month |
+| retrieval_events | 2 rows per turn |
+
+Total database footprint well under 50 MB including indexes, against the Supabase Free plan's
+**500 MB per project** and **5 GB monthly egress**. The Free-plan risks are not storage: the
+project **pauses after 7 days of low activity**, and the direct connection is **IPv6-only**,
+which is why the application uses the IPv4 shared pooler ([§7](#7-connection-and-pooling-configuration)).
+Both are handled in the runbook ([08 §6](08-deployment.md#6-operations-runbook)).
+
+## 6. Caching
+
+Cache nothing that a correctness rule depends on.
+
+| Layer | Cached | TTL / invalidation | Why safe |
+| --- | --- | --- | --- |
+| CDN — remote bundles | `/remotes/<name>/<version>/*` | 1 year, `immutable` | Version is in the path; content never changes under a version |
+| CDN — manifest | `/remotes/manifest.json` | 60 s, `stale-while-revalidate=300` | Rollback takes effect within a minute |
+| Edge/API — catalog | `GET /api/v1/catalog/products*` | 60 s + strong `ETag(seed_version + query)`; `If-None-Match` → 304 | Catalog is immutable between seeds |
+| Edge/API — skills | `GET /api/v1/skills` | 300 s + `ETag(registry_checksum)` | Changes only on deploy |
+| API — session/turn/preferences | **not cached** | `Cache-Control: no-store` | Correctness; also keeps other visitors out of shared caches |
+| Harness — skill registry | process memory, loaded once | reload on deploy | immutable input |
+| Harness — prompt templates | process memory | reload on deploy | immutable input |
+| Harness — embeddings of query text | LRU, 2,048 entries, key `(model_id, sha256(text))` | evict by LRU | pure function of text |
+| Harness — eligible catalog slice | **not cached** | — | price/stock must reflect the row now; cost is one indexed query |
+| DB — connections | pool: harness 5, API reader 3 per container | — | keeps connection count under Supabase pooler limits |
+
+Explicitly rejected: caching the assembled prompt or the model response. A cached answer would
+break "citations limited to evidence retrieved this turn" the first time two shoppers ask the
+same question with different sessions.
+
+**Invalidation story in one line:** catalog and skills invalidate by seed/deploy checksum; assets
+invalidate by path version; nothing else is allowed to go stale.
+
+## 7. Connection and pooling configuration
+
+- Hosted: Supabase **session pooler** (IPv4-compatible), `sslmode=require`. Session pooling keeps
+  prepared statements usable, which both `asyncpg` and `Npgsql` rely on.
+- If the transaction pooler is ever used instead, the harness must set
+  `statement_cache_size=0` and the API must disable prepared statements; this is recorded because
+  it is the most common failure mode when switching pooler modes.
+- `command_timeout` 5 s (harness), `Timeout` 5 s (API), pool acquisition timeout 2 s. A slow
+  query should surface as a 503, not as a hung request.
+- Read replicas are not used; the demo's read volume does not justify the consistency risk.
