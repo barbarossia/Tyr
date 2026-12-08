@@ -1,0 +1,9 @@
+id: store-policy
+version: 1.0.0
+name: Store policy
+description: Answer supported store-policy questions and resume the pending shopping task.
+inputs: []
+tools: [policy.search]
+steps:
+  - {id: retrieve, kind: tool, action: policy.search}
+  - {id: answer, kind: terminal, action: respond}

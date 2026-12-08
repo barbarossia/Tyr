@@ -1,0 +1,317 @@
+[
+  {
+    "productId": "prod_pounce_mouse",
+    "name": "Feather Pounce Mouse",
+    "species": [
+      "cat"
+    ],
+    "category": "toy",
+    "kind": "product",
+    "priceCents": 1250,
+    "inStock": true,
+    "summary": "A soft feather mouse for supervised indoor play.",
+    "imageAlt": "Feather Pounce Mouse"
+  },
+  {
+    "productId": "prod_crinkle_tunnel",
+    "name": "Crinkle Tunnel",
+    "species": [
+      "cat"
+    ],
+    "category": "toy",
+    "kind": "product",
+    "priceCents": 1800,
+    "inStock": true,
+    "summary": "A collapsible tunnel with a crinkly lining for curious cats.",
+    "imageAlt": "Crinkle Tunnel"
+  },
+  {
+    "productId": "prod_felt_ball",
+    "name": "Felt Orbit Ball",
+    "species": [
+      "cat"
+    ],
+    "category": "toy",
+    "kind": "product",
+    "priceCents": 1999,
+    "inStock": true,
+    "summary": "A lightweight felt ball for gentle batting and chasing.",
+    "imageAlt": "Felt Orbit Ball"
+  },
+  {
+    "productId": "prod_puzzle_box",
+    "name": "Treat Puzzle Box",
+    "species": [
+      "cat"
+    ],
+    "category": "toy",
+    "kind": "product",
+    "priceCents": 2000,
+    "inStock": true,
+    "summary": "A wooden puzzle with sliding compartments for curious paws.",
+    "imageAlt": "Treat Puzzle Box"
+  },
+  {
+    "productId": "prod_cat_wand",
+    "name": "Willow Play Wand",
+    "species": [
+      "cat"
+    ],
+    "category": "toy",
+    "kind": "product",
+    "priceCents": 2100,
+    "inStock": true,
+    "summary": "A flexible wand for interactive play with your cat.",
+    "imageAlt": "Willow Play Wand"
+  },
+  {
+    "productId": "prod_cat_tree",
+    "name": "Cloud Climbing Perch",
+    "species": [
+      "cat"
+    ],
+    "category": "toy",
+    "kind": "product",
+    "priceCents": 3000,
+    "inStock": true,
+    "summary": "A compact climbing perch with a hanging play ball.",
+    "imageAlt": "Cloud Climbing Perch"
+  },
+  {
+    "productId": "prod_sold_out_mouse",
+    "name": "Moon Mouse",
+    "species": [
+      "cat"
+    ],
+    "category": "toy",
+    "kind": "product",
+    "priceCents": 900,
+    "inStock": false,
+    "summary": "A fabric mouse. Currently unavailable.",
+    "imageAlt": "Moon Mouse"
+  },
+  {
+    "productId": "prod_rope_ring",
+    "name": "Trail Rope Ring",
+    "species": [
+      "dog"
+    ],
+    "category": "toy",
+    "kind": "product",
+    "priceCents": 1400,
+    "inStock": true,
+    "summary": "A woven ring for supervised tug games.",
+    "imageAlt": "Trail Rope Ring"
+  },
+  {
+    "productId": "prod_dog_puzzle",
+    "name": "Sniff and Seek Puzzle",
+    "species": [
+      "dog"
+    ],
+    "category": "toy",
+    "kind": "product",
+    "priceCents": 2600,
+    "inStock": true,
+    "summary": "A treat puzzle for a rewarding play session.",
+    "imageAlt": "Sniff and Seek Puzzle"
+  },
+  {
+    "productId": "prod_bird_ladder",
+    "name": "Birch Bird Ladder",
+    "species": [
+      "bird"
+    ],
+    "category": "toy",
+    "kind": "product",
+    "priceCents": 1100,
+    "inStock": true,
+    "summary": "A small wooden ladder for cage enrichment.",
+    "imageAlt": "Birch Bird Ladder"
+  },
+  {
+    "productId": "prod_fish_cave",
+    "name": "River Pebble Cave",
+    "species": [
+      "fish"
+    ],
+    "category": "toy",
+    "kind": "product",
+    "priceCents": 1600,
+    "inStock": true,
+    "summary": "A smooth aquarium hideaway with rounded openings.",
+    "imageAlt": "River Pebble Cave"
+  },
+  {
+    "productId": "prod_rabbit_tunnel",
+    "name": "Meadow Tunnel",
+    "species": [
+      "small-pet"
+    ],
+    "category": "toy",
+    "kind": "product",
+    "priceCents": 1500,
+    "inStock": true,
+    "summary": "A hideaway tunnel for small pets.",
+    "imageAlt": "Meadow Tunnel"
+  },
+  {
+    "productId": "prod_cat_food",
+    "name": "Daily Cat Recipe",
+    "species": [
+      "cat"
+    ],
+    "category": "food",
+    "kind": "product",
+    "priceCents": 2400,
+    "inStock": true,
+    "summary": "A fictional complete dry recipe for adult cats. Read the pack for feeding guidance.",
+    "imageAlt": "Daily Cat Recipe"
+  },
+  {
+    "productId": "prod_dog_food",
+    "name": "Daily Dog Recipe",
+    "species": [
+      "dog"
+    ],
+    "category": "food",
+    "kind": "product",
+    "priceCents": 2800,
+    "inStock": true,
+    "summary": "A fictional complete dry recipe for adult dogs.",
+    "imageAlt": "Daily Dog Recipe"
+  },
+  {
+    "productId": "prod_bird_food",
+    "name": "Garden Seed Mix",
+    "species": [
+      "bird"
+    ],
+    "category": "food",
+    "kind": "product",
+    "priceCents": 850,
+    "inStock": true,
+    "summary": "A fictional seed blend. Ask a vet about a balanced diet for your bird.",
+    "imageAlt": "Garden Seed Mix"
+  },
+  {
+    "productId": "prod_fish_food",
+    "name": "Pond Flake Mix",
+    "species": [
+      "fish"
+    ],
+    "category": "food",
+    "kind": "product",
+    "priceCents": 650,
+    "inStock": true,
+    "summary": "A fictional flake food for ornamental fish.",
+    "imageAlt": "Pond Flake Mix"
+  },
+  {
+    "productId": "prod_cat_bed",
+    "name": "Cloud Nap Bed",
+    "species": [
+      "cat"
+    ],
+    "category": "bed",
+    "kind": "product",
+    "priceCents": 2900,
+    "inStock": true,
+    "summary": "A soft washable bed with a low rim.",
+    "imageAlt": "Cloud Nap Bed"
+  },
+  {
+    "productId": "prod_dog_bed",
+    "name": "Trail Rest Mat",
+    "species": [
+      "dog"
+    ],
+    "category": "bed",
+    "kind": "product",
+    "priceCents": 3900,
+    "inStock": true,
+    "summary": "A padded resting mat with a washable cover.",
+    "imageAlt": "Trail Rest Mat"
+  },
+  {
+    "productId": "prod_cat_litter",
+    "name": "Pine Litter",
+    "species": [
+      "cat"
+    ],
+    "category": "litter",
+    "kind": "product",
+    "priceCents": 1700,
+    "inStock": true,
+    "summary": "A fictional unscented wood-based litter.",
+    "imageAlt": "Pine Litter"
+  },
+  {
+    "productId": "prod_brush",
+    "name": "Gentle Groom Brush",
+    "species": [
+      "cat",
+      "dog"
+    ],
+    "category": "grooming",
+    "kind": "product",
+    "priceCents": 1350,
+    "inStock": true,
+    "summary": "A soft brush for routine coat care.",
+    "imageAlt": "Gentle Groom Brush"
+  },
+  {
+    "productId": "prod_carrier",
+    "name": "Weekend Carrier",
+    "species": [
+      "cat",
+      "small-pet"
+    ],
+    "category": "travel",
+    "kind": "product",
+    "priceCents": 4500,
+    "inStock": true,
+    "summary": "A ventilated carrier for short trips. Check pet size before use.",
+    "imageAlt": "Weekend Carrier"
+  },
+  {
+    "productId": "prod_leash",
+    "name": "Everyday Walk Leash",
+    "species": [
+      "dog"
+    ],
+    "category": "travel",
+    "kind": "product",
+    "priceCents": 1900,
+    "inStock": true,
+    "summary": "A woven walking leash with a simple clip.",
+    "imageAlt": "Everyday Walk Leash"
+  },
+  {
+    "productId": "prod_nail_trim",
+    "name": "Gentle Nail Trim",
+    "species": [
+      "cat",
+      "dog"
+    ],
+    "category": "grooming",
+    "kind": "service",
+    "priceCents": 1500,
+    "inStock": true,
+    "summary": "A fictional in-store nail-trim consultation. Add to the demo cart to explore this service.",
+    "imageAlt": "Gentle Nail Trim"
+  },
+  {
+    "productId": "prod_bath_visit",
+    "name": "Fresh Coat Bath",
+    "species": [
+      "dog"
+    ],
+    "category": "grooming",
+    "kind": "service",
+    "priceCents": 3000,
+    "inStock": true,
+    "summary": "A fictional basic bath appointment. No real booking is made in this demo.",
+    "imageAlt": "Fresh Coat Bath"
+  }
+]
