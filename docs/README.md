@@ -7,6 +7,10 @@ in [`../agent.md`](../agent.md); `agent.md` remains the authority on requirement
 
 ## Reading order
 
+Read [Revised implementation plan](11-revised-implementation-plan.md) first for the current
+status, documentation corrections, and remaining milestones. It takes precedence over
+conflicting execution details below; `agent.md` remains the requirements authority.
+
 | # | Document | Answers |
 | --- | --- | --- |
 | 01 | [Overview](01-overview.md) | What are we building, what is out of scope, how does each interview step map to a mechanism? |
@@ -19,6 +23,7 @@ in [`../agent.md`](../agent.md); `agent.md` remains the authority on requirement
 | 08 | [Deployment](08-deployment.md) | How is this wired on Cloudflare and Supabase, and how does it run locally? |
 | 09 | [Observability and Testing](09-observability-testing.md) | How do we trace a turn and prove each acceptance criterion? |
 | 10 | [Roadmap](10-roadmap.md) | In what order do we build it, and what are the exit criteria and risks? |
+| 11 | [Revised implementation plan](11-revised-implementation-plan.md) | What exists now, what needs correction, and what remains to implement and verify? |
 
 Start at 01. Documents 03–06 are the ones an engineer implements from; 07–09 are the ones
 that make the demo reproducible; 10 is the schedule.
@@ -50,6 +55,7 @@ M0; bumps are a deliberate, reviewed change.
 
 ## Status
 
-Planning only — **no application code exists in this repository yet**. `docs/` plus `agent.md`
-is the complete input to milestone M0 ([10](10-roadmap.md)). Nothing here has been deployed;
-every hosted claim is a plan that M6 must verify against the running system.
+A partial application scaffold is preserved in commit `0d189cd` on
+`feature/implement-shop-assistant`. Python lint and formatting checks passed; full builds,
+runtime tests, and deployment remain unverified. Implementation is stopped at the user's
+request. See [the revised plan](11-revised-implementation-plan.md) for the remaining work.

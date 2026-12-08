@@ -4,8 +4,11 @@ Seven milestones. Each one ends with something runnable and a check a reviewer c
 Estimates are ideal engineering days for one person; they assume the design in this document set
 is accepted and do not include waiting on provider approvals.
 
-**This deliverable is documentation only.** No application code exists yet; M0 is where
-implementation starts.
+The original milestone sequence below is supplemented by the
+[revised implementation plan](11-revised-implementation-plan.md). A partial scaffold is
+preserved in commit `0d189cd`; no milestone exit criteria have been demonstrated as complete.
+Implementation is stopped at the user's request. Use the revised plan for corrections,
+the added shop/service requirements, and the remaining validation work.
 
 ## 1. Sequence and rationale
 
