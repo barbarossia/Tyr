@@ -10,6 +10,8 @@ in [`../agent.md`](../agent.md); `agent.md` remains the authority on requirement
 Read [Revised implementation plan](11-revised-implementation-plan.md) first for the current
 status, documentation corrections, and remaining milestones. It takes precedence over
 conflicting execution details below; `agent.md` remains the requirements authority.
+Use [Agent execution and handoff plan](12-agent-execution-plan.md) to assign the work to
+other agents with explicit ownership, prerequisites, validation, and result reports.
 
 | # | Document | Answers |
 | --- | --- | --- |
@@ -24,6 +26,7 @@ conflicting execution details below; `agent.md` remains the requirements authori
 | 09 | [Observability and Testing](09-observability-testing.md) | How do we trace a turn and prove each acceptance criterion? |
 | 10 | [Roadmap](10-roadmap.md) | In what order do we build it, and what are the exit criteria and risks? |
 | 11 | [Revised implementation plan](11-revised-implementation-plan.md) | What exists now, what needs correction, and what remains to implement and verify? |
+| 12 | [Agent execution and handoff plan](12-agent-execution-plan.md) | Which agent owns each task, what can run in parallel, and what evidence must each handoff include? |
 
 Start at 01. Documents 03–06 are the ones an engineer implements from; 07–09 are the ones
 that make the demo reproducible; 10 is the schedule.
