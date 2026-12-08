@@ -2,6 +2,12 @@
 
 Tyr is a portfolio demo of a pet-store shopping assistant. A reviewer should be able to open one hosted URL, complete a short shopping conversation, and see how the agent uses retrieved evidence, preserves an interrupted workflow, and recalls a preference in a new session. The catalog and store policies are fictional. The demo covers shopping advice and store policies.
 
+## Required capabilities
+
+- Implement the basic shop experience with category browsing, product cards, product details, and a shopping cart. Shoppers must be able to add and remove items, change quantities, and see the cart total.
+- Use an LLM for product and service recommendations and conversational chatbot support. Ground recommendations in the available catalog and store information, respect the shopper's constraints, and ask follow-up questions when information is missing. Recommend services only when the demo catalog contains supporting service records.
+- Use `C:\dev\gen-ai-platform` and `C:\dev\apac-harness` as code references. Do not reuse enterprise or company names from either repository in Tyr's code, UI, prompts, configuration, seed data, or documentation. Replace such names with Tyr or fictional store names when adapting reference code.
+
 ## Interview walkthrough
 
 | Step | Reviewer action | Expected result |
@@ -74,6 +80,9 @@ Target `docker compose up --build --wait` as the local entry point. The database
 
 ## Acceptance criteria
 
+- Shoppers can browse categories, open product cards and details, and add, update, or remove cart items with an accurate total.
+- The LLM supports conversational chat and recommends eligible products and any seeded services using retrieved evidence.
+- Adapted reference code and project content contain no enterprise or company names from the reference repositories.
 - The hosted URL loads both Angular remotes and completes the interview walkthrough with visible citations and prices.
 - The browser reaches the C# API through Cloudflare, and the API reaches the Python container through its private route. Traces carry the same request ID across both services.
 - Product eligibility rules apply before retrieval ranking. Answers cite only evidence retrieved for the current turn. An unrelated or unsupported policy question produces a clear fallback.
