@@ -1,4 +1,5 @@
 import json
+import re
 from uuid import UUID, uuid4
 
 import asyncpg
@@ -10,9 +11,10 @@ PRODUCT_SELECT = """SELECT product_id AS "productId", name, species, category, k
     summary, image_alt AS "imageAlt" FROM tyr.products"""
 ELIGIBILITY = """($1::text IS NULL OR species @> ARRAY[$1]::text[])
     AND ($2::text IS NULL OR category=$2)
-    AND ($3::integer IS NULL OR price_cents < $3 OR ($4 AND price_cents=$3))
+    AND ($3::integer IS NULL OR price_cents < $3 OR ($4::boolean IS TRUE AND price_cents=$3))
     AND ($5::boolean IS NOT TRUE OR in_stock)
     AND ($6::text IS NULL OR kind=$6)"""
+EXTVERSION_RE = re.compile(r"^(\d+)\.(\d+)")
 
 
 async def init_connection(conn):
@@ -24,6 +26,14 @@ class Problem(Exception):
         self.status = status
         self.code = code
         self.details = details
+
+
+async def ensure_visitor(conn, visitor_id: UUID) -> None:
+    await conn.execute(
+        "INSERT INTO tyr.visitors(visitor_id) VALUES($1) "
+        "ON CONFLICT(visitor_id) DO UPDATE SET last_seen_at=now()",
+        visitor_id,
+    )
 
 
 async def require_session(conn, session_id: UUID, visitor_id: UUID, lock=False):
@@ -122,27 +132,39 @@ def workflow(checkpoint):
     }
 
 
+def clamp_catalog_limit(limit: int | None) -> int:
+    if limit is None:
+        return 20
+    return max(1, min(int(limit), 50))
+
+
 async def catalog(
     conn,
     species=None,
     category=None,
     max_price=None,
     inclusive=False,
-    in_stock=True,
+    in_stock: bool | None = True,
     kind=None,
-    limit=20,
+    limit: int | None = 20,
 ):
+    bounded_limit = clamp_catalog_limit(limit)
     rows = await conn.fetch(
         PRODUCT_SELECT + " WHERE " + ELIGIBILITY + " ORDER BY price_cents,product_id LIMIT $7",
         species,
         category,
         max_price,
-        inclusive,
+        bool(inclusive),
         in_stock,
         kind,
-        limit,
+        bounded_limit,
     )
     return [dict(row) for row in rows]
+
+
+async def get_product(conn, product_id: str) -> dict | None:
+    row = await conn.fetchrow(PRODUCT_SELECT + " WHERE product_id=$1", product_id)
+    return dict(row) if row is not None else None
 
 
 async def ranked_products(conn, fields: Constraints, embedding, model_id):
@@ -185,28 +207,55 @@ async def policy_evidence(conn, topic, embedding, model_id):
     return [dict(row) for row in rows]
 
 
+def _parse_pgvector_version(version: str | None) -> tuple[int, int] | None:
+    if not version:
+        return None
+    match = EXTVERSION_RE.match(version.strip())
+    if not match:
+        return None
+    return int(match.group(1)), int(match.group(2))
+
+
 async def readiness(pool: asyncpg.Pool, model_id):
     async with pool.acquire() as conn:
         version = await conn.fetchval("SELECT extversion FROM pg_extension WHERE extname='vector'")
-        if not version or tuple(map(int, version.split(".")[:2])) < (0, 7):
+        parsed_version = _parse_pgvector_version(version)
+        if not parsed_version or parsed_version < (0, 7):
             raise RuntimeError("pgvector >= 0.7 is required")
-        dimension = await conn.fetchval(
-            "SELECT dimension FROM tyr.embedding_models WHERE model_id=$1", model_id
+        model = await conn.fetchrow(
+            "SELECT dimension, metric FROM tyr.embedding_models WHERE model_id=$1", model_id
         )
-        if dimension != 1536:
+        if not model or model["dimension"] != 1536 or model["metric"] != "cosine":
             raise RuntimeError("Embedding model is not seeded or has the wrong dimension")
-        missing = await conn.fetchval(
+        product_count = await conn.fetchval("SELECT count(*) FROM tyr.products")
+        if not product_count:
+            raise RuntimeError("Catalog products are not seeded")
+        missing_products = await conn.fetchval(
             """SELECT count(*) FROM tyr.products p WHERE NOT EXISTS (
             SELECT 1 FROM tyr.product_embeddings e WHERE e.product_id=p.product_id AND e.model_id=$1)""",
             model_id,
         )
-        if missing:
+        if missing_products:
             raise RuntimeError("Catalog embeddings are incomplete")
+        passage_count = await conn.fetchval("SELECT count(*) FROM tyr.policy_passages")
+        if not passage_count:
+            raise RuntimeError("Policy passages are not seeded")
+        missing_passages = await conn.fetchval(
+            """SELECT count(*) FROM tyr.policy_passages p WHERE NOT EXISTS (
+            SELECT 1 FROM tyr.policy_passage_embeddings e WHERE e.passage_id=p.passage_id AND e.model_id=$1)""",
+            model_id,
+        )
+        if missing_passages:
+            raise RuntimeError("Policy embeddings are incomplete")
+        schema_version = await conn.fetchval("SELECT max(version) FROM tyr.schema_migrations")
+        if schema_version is None:
+            raise RuntimeError("Schema migrations are not recorded")
+        seed_checksum = await conn.fetchval("SELECT checksum FROM tyr.seed_versions WHERE id=1")
+        if not seed_checksum:
+            raise RuntimeError("Seed checksum is not recorded")
         return {
             "status": "ok",
             "db": "ok",
-            "schemaVersion": await conn.fetchval("SELECT max(version) FROM tyr.schema_migrations"),
-            "seedChecksum": await conn.fetchval(
-                "SELECT checksum FROM tyr.seed_versions WHERE id=1"
-            ),
+            "schemaVersion": schema_version,
+            "seedChecksum": seed_checksum,
         }
