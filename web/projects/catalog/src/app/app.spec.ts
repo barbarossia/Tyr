@@ -239,27 +239,20 @@ describe('Catalog App', () => {
     expect(fixture.nativeElement.querySelector('.detail-panel')?.textContent).toContain('Felt Orbit Ball');
   });
 
-  it('supports client-side display filtering and resetting without mutating products prop', async () => {
+  it('renders all shell-supplied catalog items without local filtering controls', async () => {
+    const manyItems: CatalogItem[] = Array.from({ length: 24 }, (_, idx) => ({
+      ...SAMPLE_ITEMS[idx % SAMPLE_ITEMS.length],
+      productId: `prod_${idx}`,
+      name: `Item ${idx}`,
+    }));
+
     const fixture = TestBed.createComponent(App);
-    fixture.componentRef.setInput('products', SAMPLE_ITEMS);
+    fixture.componentRef.setInput('products', manyItems);
     await fixture.whenStable();
 
-    const kindSelect = fixture.nativeElement.querySelectorAll('.filter-field select')[0] as HTMLSelectElement;
-    kindSelect.value = 'service';
-    kindSelect.dispatchEvent(new Event('change'));
-    await fixture.whenStable();
-
-    const filteredCards = fixture.nativeElement.querySelectorAll('.product');
-    expect(filteredCards.length).toBe(1);
-    expect(filteredCards[0].textContent).toContain('Gentle Nail Trim');
-
-    const resetBtn = Array.from(fixture.nativeElement.querySelectorAll('button')).find((btn) =>
-      (btn as HTMLButtonElement).textContent?.includes('Reset view filters'),
-    ) as HTMLButtonElement;
-    resetBtn.click();
-    await fixture.whenStable();
-
-    expect(fixture.nativeElement.querySelectorAll('.product').length).toBe(4);
+    expect(fixture.nativeElement.querySelector('.filter-bar')).toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('select').length).toBe(0);
+    expect(fixture.nativeElement.querySelectorAll('.product').length).toBe(24);
   });
 
   it('escapes HTML-like characters safely without unsafe innerHTML injection', async () => {

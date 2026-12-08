@@ -3,9 +3,9 @@ version: 1.0.0
 name: Product and service finder
 description: Find pet products and services by species, category, and budget, with cited evidence.
 inputs:
-  - {name: species, question: Which pet is this for?}
-  - {name: category, question: What kind of product or service are you looking for?}
-  - {name: budgetMaxCents, question: Do you have a budget in mind?}
+  - {name: species, question: "Which pet is this for?"}
+  - {name: category, question: "What kind of product or service are you looking for?"}
+  - {name: budgetMaxCents, question: "Do you have a budget in mind?"}
 tools: [catalog.search]
 steps:
   - {id: collect, kind: validate, action: collect_fields}

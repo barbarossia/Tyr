@@ -2,8 +2,10 @@ import hashlib
 import json
 import math
 import re
+import time
+from dataclasses import dataclass, field
 from decimal import Decimal
-from typing import TypeVar
+from typing import Literal, TypeVar
 
 import httpx
 from pydantic import BaseModel, ValidationError
@@ -12,11 +14,100 @@ from app.config import Settings
 from app.models import Extraction, Generation
 
 T = TypeVar("T", bound=BaseModel)
-EXPLICIT_SAVE = re.compile(r"\b(remember|save my|save that)\b|记住|保存我的", re.I)
+QUOTED_SPAN_RE = re.compile(r'"[^"]*"|\'[^\']*\'|“[^”]*”|‘[^’]*’|`[^`]*`')
+CLAUSE_SPLIT_RE = re.compile(r"[.!?;,\n。！？；，]+")
+AFFIRMATIVE_SAVE_RE = re.compile(
+    r"\b(?:remember|save\s+my|save\s+that|save\s+this|keep\s+in\s+mind)\b|记住|保存我的",
+    re.I,
+)
+NEGATED_SAVE_RE = re.compile(
+    r"(?:\b(?:do\s+not|don't|dont|never|not|stop|avoid|refuse|no\s+need\s+to|shouldn't|should\s+not|won't|will\s+not)\b[^.!?;,\n]{0,30}\b(?:remember|save)\b)|"
+    r"(?:\bremember\s+(?:not|never)\s+to\b)|"
+    r"(?:(?:不要|别|不用|不|别再)\s*(?:记住|保存))",
+    re.I,
+)
+CLEAR_PREFERENCE_RE = re.compile(
+    r"(?:\b(?:forget|clear|delete|remove|erase)\b[^.!?;,\n]{0,40}\b(?:prefer\w*|saved|remember\w*|species|pet|category|budget)\b)|"
+    r"(?:\b(?:forget|clear)\s+(?:that|my|it)\b)|"
+    r"(?:(?:忘记|清除|删除)[^.!?;,\n。！？；，]{0,20}(?:偏好|记住|保存|预算|宠物|分类))",
+    re.I,
+)
+META_QUESTION_RE = re.compile(r"\b(?:what\s+does|explain|meaning\s+of|example\s+of)\b", re.I)
+
+
+def strip_quoted_spans(text: str) -> str:
+    return QUOTED_SPAN_RE.sub(" ", text)
+
+
+def classify_memory_intent(text: str) -> Literal["save", "negated_save", "clear", "none"]:
+    normalized = strip_quoted_spans(text).replace("’", "'")
+    if META_QUESTION_RE.search(normalized) and not AFFIRMATIVE_SAVE_RE.search(normalized):
+        return "none"
+    if CLEAR_PREFERENCE_RE.search(normalized):
+        return "clear"
+    clauses = [c.strip() for c in CLAUSE_SPLIT_RE.split(normalized) if c.strip()]
+    saw_negated = False
+    for clause in clauses:
+        if NEGATED_SAVE_RE.search(clause):
+            saw_negated = True
+            continue
+        if AFFIRMATIVE_SAVE_RE.search(clause) and not META_QUESTION_RE.search(clause):
+            return "save"
+    return "negated_save" if saw_negated else "none"
+
+
+def has_affirmative_save_consent(text: str) -> bool:
+    return classify_memory_intent(text) == "save"
+
+
+EXPLICIT_SAVE = AFFIRMATIVE_SAVE_RE
 
 
 class ProviderUnavailable(Exception):
     pass
+
+
+@dataclass
+class TurnBudget:
+    deadline_seconds: float = 20.0
+    max_primary_chat_calls: int = 2
+    max_repair_calls: int = 1
+    max_embedding_calls: int = 2
+    started_at: float = field(default_factory=time.monotonic)
+    primary_chat_calls: int = 0
+    repair_calls: int = 0
+    embedding_calls: int = 0
+
+    def remaining_seconds(self) -> float:
+        return max(0.0, self.deadline_seconds - (time.monotonic() - self.started_at))
+
+    def ensure_time(self) -> float:
+        remaining = self.remaining_seconds()
+        if remaining <= 0:
+            raise TimeoutError("Turn deadline exceeded")
+        return remaining
+
+    def consume_primary_chat(self) -> float:
+        remaining = self.ensure_time()
+        if self.primary_chat_calls >= self.max_primary_chat_calls:
+            raise ProviderUnavailable("Turn primary chat call limit exceeded")
+        self.primary_chat_calls += 1
+        return remaining
+
+    def try_consume_repair(self) -> bool:
+        if self.remaining_seconds() <= 0:
+            return False
+        if self.repair_calls >= self.max_repair_calls:
+            return False
+        self.repair_calls += 1
+        return True
+
+    def consume_embedding(self) -> float:
+        remaining = self.ensure_time()
+        if self.embedding_calls >= self.max_embedding_calls:
+            raise ProviderUnavailable("Turn embedding call limit exceeded")
+        self.embedding_calls += 1
+        return remaining
 
 
 def deterministic_embedding(text: str) -> list[float]:
@@ -39,8 +130,11 @@ def extract_deterministic(text: str) -> Extraction:
         "fish": r"\bfish\b|鱼",
         "small-pet": r"\b(hamster|rabbit|small.pet)s?\b|仓鼠|兔",
     }.items():
-        if re.search(pattern, lower):
-            values["species"] = species
+        match = re.search(pattern, lower)
+        if match:
+            prefix = lower[max(0, match.start() - 18) : match.start()]
+            if not re.search(r"\b(?:not|never|no|except|instead\s+of)\s+(?:a|an|for)?\s*$", prefix):
+                values["species"] = species
     for category, pattern in {
         "toy": r"\btoys?\b|玩具",
         "food": r"\bfood\b|粮|食物",
@@ -49,8 +143,11 @@ def extract_deterministic(text: str) -> Extraction:
         "grooming": r"\b(groom|grooming|brush|bath|nail)\b|洗护|美容",
         "travel": r"\b(travel|carrier|leash)\b|旅行|外出",
     }.items():
-        if re.search(pattern, lower):
-            values["category"] = category
+        match = re.search(pattern, lower)
+        if match:
+            prefix = lower[max(0, match.start() - 18) : match.start()]
+            if not re.search(r"\b(?:not|never|no|except|instead\s+of)\s+(?:a|an|for)?\s*$", prefix):
+                values["category"] = category
     budget = re.search(r"(?:\$\s*|under\s+|up to\s+|budget(?: of)?\s+)(\d+(?:\.\d{1,2})?)", lower)
     if budget:
         cents = int(Decimal(budget.group(1)) * 100)
@@ -71,7 +168,7 @@ def extract_deterministic(text: str) -> Extraction:
         r"\b(warranty|insurance|medical|diagnos|legal|guarantee)\w*\b|保修|医疗|诊断", lower
     ):
         values["policyTopic"] = "unsupported"
-    values["savePreference"] = bool(EXPLICIT_SAVE.search(text))
+    values["savePreference"] = has_affirmative_save_consent(text)
     values["greeting"] = bool(
         re.fullmatch(r"\s*(hi|hello|hey|thanks|thank you|你好|谢谢)[!.。！\s]*", lower)
     )
@@ -91,7 +188,10 @@ class Providers:
     async def close(self):
         await self.client.aclose()
 
-    async def structured(self, contract: type[T], messages: list[dict]) -> T:
+    async def structured(
+        self, contract: type[T], messages: list[dict], budget: TurnBudget | None = None
+    ) -> T:
+        budget = budget or TurnBudget()
         schema = contract.model_json_schema(by_alias=True)
         # The schema is also in the prompt for gateways that only support JSON-object mode.
         prompt = [
@@ -100,7 +200,8 @@ class Providers:
                 "content": "Return only JSON matching this schema: " + json.dumps(schema),
             }
         ] + messages
-        for attempt in range(2):
+        remaining = budget.consume_primary_chat()
+        while True:
             try:
                 response = await self.client.post(
                     "chat/completions",
@@ -111,12 +212,14 @@ class Providers:
                         "temperature": 0,
                         "max_completion_tokens": 900,
                     },
+                    timeout=min(10.0, remaining),
                 )
                 response.raise_for_status()
                 content = response.json()["choices"][0]["message"]["content"]
                 return contract.model_validate_json(content)
             except (ValidationError, KeyError, IndexError, json.JSONDecodeError, TypeError):
-                if attempt == 0:
+                if budget.try_consume_repair():
+                    remaining = budget.ensure_time()
                     prompt.append(
                         {
                             "role": "user",
@@ -125,12 +228,23 @@ class Providers:
                     )
                     continue
                 raise ProviderUnavailable() from None
+            except httpx.TimeoutException:
+                if budget.remaining_seconds() <= 0:
+                    raise TimeoutError("Turn deadline exceeded") from None
+                raise ProviderUnavailable() from None
             except httpx.HTTPError:
                 raise ProviderUnavailable() from None
-        raise ProviderUnavailable()
 
-    async def extract(self, text: str, fields: dict, history: list[dict]) -> Extraction:
+    async def extract(
+        self,
+        text: str,
+        fields: dict,
+        history: list[dict],
+        budget: TurnBudget | None = None,
+    ) -> Extraction:
         if self.settings.model_provider == "deterministic":
+            if budget is not None:
+                budget.ensure_time()
             return extract_deterministic(text)
         result = await self.structured(
             Extraction,
@@ -143,12 +257,14 @@ class Providers:
                 *history[-6:],
                 {"role": "user", "content": text},
             ],
+            budget=budget,
         )
-        if not EXPLICIT_SAVE.search(text):
+        if not has_affirmative_save_consent(text):
             result.save_preference = False
         return result
 
-    async def embed(self, text: str) -> list[float]:
+    async def embed(self, text: str, budget: TurnBudget | None = None) -> list[float]:
+        remaining = budget.consume_embedding() if budget is not None else 10.0
         key = hashlib.sha256(text.encode()).hexdigest()
         if key in self.cache:
             return self.cache[key]
@@ -163,6 +279,7 @@ class Providers:
                         "input": text,
                         "dimensions": 1536,
                     },
+                    timeout=min(10.0, remaining),
                 )
                 response.raise_for_status()
                 vector = response.json()["data"][0]["embedding"]
@@ -170,6 +287,10 @@ class Providers:
                     type(v) in (int, float) and math.isfinite(v) for v in vector
                 ):
                     raise ProviderUnavailable()
+            except httpx.TimeoutException:
+                if budget is not None and budget.remaining_seconds() <= 0:
+                    raise TimeoutError("Turn deadline exceeded") from None
+                raise ProviderUnavailable() from None
             except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError):
                 raise ProviderUnavailable() from None
         if len(self.cache) >= 2048:
@@ -177,8 +298,16 @@ class Providers:
         self.cache[key] = vector
         return vector
 
-    async def generate(self, text: str, evidence: list[dict], history: list[dict]) -> Generation:
+    async def generate(
+        self,
+        text: str,
+        evidence: list[dict],
+        history: list[dict],
+        budget: TurnBudget | None = None,
+    ) -> Generation:
         if self.settings.model_provider == "deterministic":
+            if budget is not None:
+                budget.ensure_time()
             policies = [e for e in evidence if e["kind"] == "policy"]
             answer = (
                 " ".join(e["excerpt"] for e in policies)
@@ -197,4 +326,5 @@ class Providers:
                 *history[-6:],
                 {"role": "user", "content": text},
             ],
+            budget=budget,
         )

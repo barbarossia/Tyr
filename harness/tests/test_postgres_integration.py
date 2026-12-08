@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -180,3 +181,26 @@ async def test_postgres_runtime_role_privileges(pg_db_url: str):
         assert (await store.preferences(app_conn, visitor_id))[0]["value"] == "cat"
     finally:
         await app_conn.close()
+
+    # Verify the exact ReadModel.PreferencesSql expression from api/Tyr.Api/ReadModel.cs
+    # against PostgreSQL using the restricted tyr_api role (empty and populated rows).
+    api_read_conn = await asyncpg.connect(replace_db_credentials(pg_db_url, "tyr_api", api_pw))
+    try:
+        read_model_cs = (
+            Path(__file__).resolve().parents[2] / "api" / "Tyr.Api" / "ReadModel.cs"
+        ).read_text(encoding="utf-8")
+        marker = 'PreferencesSql = """'
+        start = read_model_cs.index(marker) + len(marker)
+        end = read_model_cs.index('""";', start)
+        pref_sql = read_model_cs[start:end].replace("@visitorId", "$1")
+
+        assert json.loads(await api_read_conn.fetchval(pref_sql, uuid4())) == []
+        assert json.loads(await api_read_conn.fetchval(pref_sql, visitor_id)) == [
+            {
+                "key": "preferredSpecies",
+                "value": "cat",
+                "label": "preferredSpecies: cat",
+            }
+        ]
+    finally:
+        await api_read_conn.close()

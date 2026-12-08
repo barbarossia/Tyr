@@ -95,55 +95,8 @@
       </p>
     }
 
-    @if (showFilters()) {
-      <form class="filter-bar" aria-label="Filter displayed catalog items" (submit)="$event.preventDefault()">
-        <label class="filter-field">
-          <span>Type</span>
-          <select [value]="kindFilter()" (change)="onKindFilterChange($event)">
-            <option value="all">All types</option>
-            <option value="product">Products</option>
-            <option value="service">Fictional services</option>
-          </select>
-        </label>
-
-        <label class="filter-field">
-          <span>Category</span>
-          <select [value]="categoryFilter()" (change)="onCategoryFilterChange($event)">
-            <option value="all">All categories</option>
-            @for (category of availableCategories(); track category) {
-              <option [value]="category">{{ formatCategory(category) }}</option>
-            }
-          </select>
-        </label>
-
-        <label class="filter-field">
-          <span>Species</span>
-          <select [value]="speciesFilter()" (change)="onSpeciesFilterChange($event)">
-            <option value="all">All pets</option>
-            @for (species of availableSpecies(); track species) {
-              <option [value]="species">{{ formatSpeciesList([species]) }}</option>
-            }
-          </select>
-        </label>
-
-        @if (hasActiveLocalFilters()) {
-          <button type="button" class="btn btn-secondary" (click)="resetLocalFilters()">
-            Reset view filters
-          </button>
-        }
-      </form>
-    }
-
-    @if (visibleProducts().length === 0) {
-      <div class="state-box" role="status" aria-live="polite">
-        <p class="state-title">No items match the current view filters.</p>
-        <button type="button" class="btn btn-secondary" (click)="resetLocalFilters()">
-          Reset view filters
-        </button>
-      </div>
-    } @else {
-      <ul class="products">
-        @for (product of visibleProducts(); track product.productId) {
+    <ul class="products">
+      @for (product of products; track product.productId) {
           <li class="product" [class.selected]="product.productId === selectedProductId">
             <article class="card" [attr.aria-labelledby]="'item-title-' + product.productId">
               <div class="badges">
@@ -197,9 +150,8 @@
                 </button>
               </div>
             </article>
-          </li>
-        }
-      </ul>
-    }
+        </li>
+      }
+    </ul>
   }
 </section>

@@ -5,11 +5,18 @@ namespace Tyr.Api;
 
 public sealed class ReadModel(NpgsqlDataSource dataSource)
 {
-    public async Task TouchVisitor(Guid id) => await dataSource.CreateCommand("SELECT 1").DisposeAsync().AsTask().ContinueWith(async _ =>
+    public const string PreferencesSql = """
+        SELECT COALESCE(jsonb_agg(jsonb_build_object('key',key,'value',value,'label',key||': '||(value#>>'{}')) ORDER BY key),'[]'::jsonb)::text
+        FROM tyr.preferences WHERE visitor_id=@visitorId
+        """;
+
+    public async Task TouchVisitor(Guid id)
     {
         await using var conn = await dataSource.OpenConnectionAsync();
-        await conn.ExecuteAsync("INSERT INTO tyr.visitors(visitor_id) VALUES(@id) ON CONFLICT(visitor_id) DO UPDATE SET last_seen_at=now()", new { id });
-    }).Unwrap();
+        await conn.ExecuteAsync(
+            "INSERT INTO tyr.visitors(visitor_id) VALUES(@id) ON CONFLICT(visitor_id) DO UPDATE SET last_seen_at=now()",
+            new { id });
+    }
 
     public async Task<bool> Owns(Guid id, Guid visitorId)
     {
@@ -20,10 +27,7 @@ public sealed class ReadModel(NpgsqlDataSource dataSource)
     public async Task<string> Preferences(Guid visitorId)
     {
         await using var conn = await dataSource.OpenConnectionAsync();
-        return await conn.QuerySingleAsync<string>("""
-            SELECT COALESCE(jsonb_agg(jsonb_build_object('key',key,'value',value,'label',key||': '||value#>>'{}') ORDER BY key),'[]'::jsonb)::text
-            FROM tyr.preferences WHERE visitor_id=@visitorId
-            """, new { visitorId });
+        return await conn.QuerySingleAsync<string>(PreferencesSql, new { visitorId });
     }
 
     public async Task<string?> Snapshot(Guid id, Guid visitorId)

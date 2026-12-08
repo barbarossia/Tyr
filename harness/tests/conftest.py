@@ -120,8 +120,50 @@ class FakeAsyncpgPool:
         return _FakeAcquire(self.conn)
 
 
+LOCAL_DISPOSABLE_HOSTS = {"127.0.0.1", "localhost", "::1", "db", "postgres", "test-db"}
+
+
 def _test_db_url() -> str | None:
-    return os.environ.get("TYR_TEST_DB_URL") or os.environ.get("DB_URL")
+    value = os.environ.get("TYR_TEST_DB_URL", "").strip()
+    return value or None
+
+
+async def _open_disposable_test_admin_url() -> tuple[str, asyncpg.Connection]:
+    admin_url = _test_db_url()
+    if not admin_url:
+        if os.environ.get("TYR_REQUIRE_DB_TESTS", "").lower() in ("1", "true", "yes"):
+            pytest.fail(
+                "Postgres integration required (TYR_REQUIRE_DB_TESTS is set), "
+                "but TYR_TEST_DB_URL is not configured."
+            )
+        pytest.skip(
+            "Postgres integration blocked: TYR_TEST_DB_URL is not set "
+            "(disposable test cluster required; DB_URL is intentionally ignored)"
+        )
+
+    app_db_url = os.environ.get("DB_URL", "").strip()
+    if app_db_url and admin_url == app_db_url:
+        pytest.fail(
+            "TYR_TEST_DB_URL must point to a dedicated disposable test cluster, "
+            "never application DB_URL."
+        )
+
+    parsed = urlparse(admin_url)
+    host = (parsed.hostname or "").lower()
+    if (
+        host not in LOCAL_DISPOSABLE_HOSTS
+        and os.environ.get("TYR_ALLOW_DISPOSABLE_TEST_CLUSTER") != "1"
+    ):
+        pytest.fail(
+            f"Refusing to run cluster-global role tests against non-local host {host!r} "
+            "without TYR_ALLOW_DISPOSABLE_TEST_CLUSTER=1."
+        )
+
+    try:
+        admin_conn = await asyncpg.connect(admin_url, timeout=3)
+    except (OSError, asyncpg.PostgresError, TimeoutError) as exc:
+        pytest.fail(f"Configured TYR_TEST_DB_URL is unreachable or failed: {exc}")
+    return admin_url, admin_conn
 
 
 def replace_db_credentials(db_url: str, username: str, password: str) -> str:
@@ -134,14 +176,8 @@ def replace_db_credentials(db_url: str, username: str, password: str) -> str:
 
 @pytest.fixture
 async def pg_db_url() -> AsyncIterator[str]:
-    admin_url = _test_db_url()
-    if not admin_url:
-        pytest.skip("Postgres integration blocked: TYR_TEST_DB_URL / DB_URL is not set")
+    admin_url, admin_conn = await _open_disposable_test_admin_url()
     temp_db = f"tyr_test_{uuid4().hex[:12]}"
-    try:
-        admin_conn = await asyncpg.connect(admin_url, timeout=3)
-    except (OSError, asyncpg.PostgresError, TimeoutError) as exc:
-        pytest.skip(f"Postgres integration blocked: server unreachable ({exc})")
     try:
         await admin_conn.execute(f'CREATE DATABASE "{temp_db}"')
     finally:

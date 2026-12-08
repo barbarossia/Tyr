@@ -10,6 +10,7 @@ builder.Services.AddSingleton(settings);
 builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(settings.DatabaseConnectionString));
 builder.Services.AddSingleton<ReadModel>();
 builder.Services.AddSingleton(_ => new VisitorCookie(settings.VisitorCookieKey));
+builder.Services.AddSingleton<HarnessCircuitBreaker>();
 builder.Services.AddHttpClient<HarnessClient>(client =>
 {
     client.BaseAddress = settings.HarnessBaseAddress;

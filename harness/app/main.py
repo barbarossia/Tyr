@@ -23,19 +23,29 @@ def create_app(settings: Settings | None = None):
 
     @asynccontextmanager
     async def lifespan(app):
-        pool = await asyncpg.create_pool(
-            settings.db_url.get_secret_value(),
-            min_size=1,
-            max_size=5,
-            command_timeout=5,
-            init=store.init_connection,
-        )
-        providers = Providers(settings)
-        app.state.pool = pool
-        app.state.registry = Registry(settings.skills_root)
-        app.state.memory = PostgresMemory(pool)
-        app.state.turns = TurnService(pool, providers, app.state.registry, app.state.memory)
-        logging.basicConfig(level=logging.INFO, format="%(message)s")
+        pool = None
+        providers = None
+        try:
+            registry = Registry(settings.skills_root)
+            pool = await asyncpg.create_pool(
+                settings.db_url.get_secret_value(),
+                min_size=1,
+                max_size=5,
+                command_timeout=5,
+                init=store.init_connection,
+            )
+            providers = Providers(settings)
+            app.state.pool = pool
+            app.state.registry = registry
+            app.state.memory = PostgresMemory(pool)
+            app.state.turns = TurnService(pool, providers, app.state.registry, app.state.memory)
+            logging.basicConfig(level=logging.INFO, format="%(message)s")
+        except Exception:
+            if providers is not None:
+                await providers.close()
+            if pool is not None:
+                await pool.close()
+            raise
         try:
             yield
         finally:

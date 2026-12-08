@@ -54,6 +54,8 @@ class Constraints(Model):
     budget_inclusive: bool = False
     kind: Literal["product", "service"] = "product"
     species_from_preference: bool = False
+    category_from_preference: bool = False
+    budget_from_preference: bool = False
 
 
 class Extraction(Model):
