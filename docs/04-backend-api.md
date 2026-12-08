@@ -28,15 +28,17 @@ internal, the discovery endpoint exposes only `id`, `name`, `description`, `vers
 ## 2. Visitor identity
 
 - Cookie name `tyr_visitor`, `HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=15552000`.
-- Value format: `v1.<base64url(payload)>.<base64url(hmac)>` where `payload = visitorId|issuedAt`
-  and `hmac = HMAC-SHA256(keyId + payload, VISITOR_COOKIE_KEY)`.
+- Value format: `v1.<base64url(payload)>.<base64url(hmac)>` where
+  `payload = visitorId|issuedAtUnixSeconds` and
+  `hmac = HMAC-SHA256(VISITOR_COOKIE_KEY, "v1." + base64url(payload))`. Require at least 32
+  UTF-8 bytes of key material, reject values over 256 characters, allow at most 60 seconds of
+  future clock skew, and expire after 180 days.
 - Minted on the first request that has no valid cookie. A malformed or tampered cookie is
   treated as absent and replaced; it is never a 401 for GET endpoints.
 - Minting also upserts `tyr.visitors` (first/last seen). This is the API's **only** database
   write; all conversational state remains harness-owned ([06 §2](06-data-cache.md#2-ddl)).
-- Key rotation: the key ring holds `v1` and optionally `v0`; verification tries the ring, signing
-  always uses the newest. Rotating to `v2` invalidates old visitors, which is acceptable for a
-  demo and documented in the runbook.
+- Key rotation is an explicit version change. Rotating the configured key invalidates existing
+  visitor cookies; that is acceptable for the demo and must be documented before deployment.
 
 **CSRF.** Unsafe methods (`POST`, `PUT`, `DELETE`) require both:
 `SameSite=Lax` cookie, plus an `Origin` header equal to the configured public origin, plus the
@@ -55,7 +57,7 @@ session and a random UUID produce byte-identical error bodies.
 POST /api/v1/sessions/6f1c.../turns
 Content-Type: application/json
 X-Tyr-Client: web/1.0
-X-Request-Id: 018f2c...            # optional from the client; Worker guarantees one
+X-Request-Id: 018f2c...            # optional from browser; edge/API guarantees one
 ```
 
 ```json
@@ -161,14 +163,18 @@ Private, same JSON shapes as the public payloads minus transport concerns.
 | `PUT` | `/internal/v1/preferences/{key}` | Body `{visitorId, value}` |
 | `DELETE` | `/internal/v1/preferences/{key}` | Query `visitorId` |
 | `GET` | `/internal/v1/skills` | Full manifests for API-side projection |
-| `GET` | `/internal/v1/healthz` / `/internal/v1/readyz` | Readiness includes DB connectivity |
+| `GET` | `/internal/v1/healthz` | Liveness only; unauthenticated probe |
+| `GET` | `/internal/v1/readyz` | Authenticated readiness includes DB connectivity |
 
 Transport rules:
 
 - `X-Harness-Token: <HARNESS_TOKEN>` required on every call; constant-time compare; missing or
   wrong → `401` and a `harness.auth_rejected` log (`requestId` only, never the token).
-- `X-Request-Id` required; the harness rejects requests without it (`400 missing_request_id`).
-- Client timeout 15 s, one attempt, no retry. The API maps timeouts to
+- `/internal/v1/healthz` is the liveness-only unauthenticated exception. Readiness and every
+  other internal endpoint require the token.
+- `X-Request-Id` required; the API guarantees and forwards it; the harness rejects requests
+  without it (`400 missing_request_id`).
+- Client timeout 23 s, one attempt, no retry. The API maps timeouts to
   `503 harness_unavailable` with `Retry-After: 5`.
 - Circuit breaker: 5 consecutive failures open the circuit for 20 s, during which turns fail
   fast with `503` and readiness reports `harness: down`. Catalog and preferences reads still work.
@@ -218,9 +224,9 @@ api/
   `openapi-typescript` and fails if generated types differ from the committed
   `web/projects/shared/api-types.ts` — that is how frontend and backend stay in step without a
   shared build.
-- **Request ID middleware** first in the pipeline: read `X-Request-Id`, validate as UUID, mint if
-  absent, push into `ILogger` scope, echo on the response.
-- **Health**: `/healthz` returns 200 always when the process is up; `/readyz` returns 200 only if
+- **Request ID middleware** first in the pipeline: validate a supplied UUIDv4/v7 or mint UUIDv7
+  if absent, push it into `ILogger` scope, forward it internally, and echo it on every response.
+- **Health**: `/api/healthz` returns 200 when the process is up; `/api/readyz` returns 200 only if
   DB `SELECT 1` succeeds and the harness health call succeeds within 2 s.
 
 ## 8. Invariants to test explicitly

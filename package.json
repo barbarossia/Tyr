@@ -1,0 +1,42 @@
+{
+  "name": "tyr",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=24.0.0 <25"
+  },
+  "scripts": {
+    "build": "pnpm run build:web",
+    "build:web": "node scripts/build-web.mjs",
+    "build:api": "dotnet build api/Tyr.Api/Tyr.Api.csproj",
+    "dev:api": "dotnet run --project api/Tyr.Api/Tyr.Api.csproj",
+    "start": "node scripts/serve.mjs",
+    "test:e2e": "playwright test",
+    "test:unit": "node --test scripts/*.test.mjs",
+    "test:web": "node scripts/test-web.mjs",
+    "typecheck": "node scripts/build-web.mjs --typecheck",
+    "dev:db": "node scripts/dev-db.mjs"
+  },
+  "dependencies": {
+    "@angular/common": "22.3.2",
+    "@angular/compiler": "22.3.2",
+    "@angular/core": "22.3.2",
+    "@angular/elements": "22.3.2",
+    "@angular/platform-browser": "22.3.2",
+    "rxjs": "7.8.2",
+    "tslib": "2.8.1",
+    "zod": "4.3.6"
+  },
+  "devDependencies": {
+    "@angular/build": "22.3.0",
+    "@angular/cli": "22.3.0",
+    "@angular/compiler-cli": "22.3.2",
+    "@electric-sql/pglite": "0.6.2",
+    "@electric-sql/pglite-socket": "0.3.2",
+    "@playwright/test": "1.58.2",
+    "jsdom": "^31.0.1",
+    "typescript": "6.0.2",
+    "vitest": "^5.1.2"
+  }
+}

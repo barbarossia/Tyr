@@ -31,6 +31,12 @@ the rest of the plan; §"Acceptance traceability" maps it to documents and tests
 | 5 | "Remember that I shop for a cat." → new chat → "Show me toys under $20." | Saves preference, recalls it in a new session, labels it as a saved preference; a fresh visitor gets asked | `MemoryStore` upsert on explicit request; context assembly adds saved defaults; new-session defaults | 05 §6 |
 | 5b | New browser profile | No carry-over | Visitor is the cookie identity; new cookie → new visitor → no preferences | 04 §2 |
 
+Guided recommendation workflows require species, category/item kind, and a budget before
+retrieval. The public catalog remains browseable without a budget. A policy question that
+interrupts an active shopping workflow is answered from policy evidence, then returns the
+pending shopping question without discarding its checkpoint. Product/service and cart rules
+are frozen in [the v1 contracts](contracts/v1.md).
+
 **Seed requirement.** The catalog must contain, for `species=cat, category=toy`:
 at least two items at `price < $20` and at least two at `price ≥ $20` (one exactly $20, to make
 the boundary visible), plus one out-of-stock item in the same slice so availability filtering
@@ -74,7 +80,7 @@ Responsibilities are split by **write ownership**, not by layer:
 
 | Attribute | Target | Mechanism |
 | --- | --- | --- |
-| Cold-path latency | p95 turn ≤ 4 s with a hosted model; ≤ 800 ms in deterministic profile | Bounded context, ≤ 8 retrieved passages, one model call per turn |
+| Cold-path latency | p95 turn ≤ 4 s with a hosted model; ≤ 800 ms in deterministic profile | Bounded context and retrieval; turn ceilings are in [v1 contracts](contracts/v1.md) |
 | Cold start | Hosted demo answers within 15 s of the first request after sleep (1–3 s typical) | Pre-warm script; readiness endpoint reports DB and harness state |
 | Correctness of citations | 100% of rendered citations exist in the current turn's retrieval set | Post-generation validation; invalid IDs stripped; policy fallback if none remain |
 | Durability | Reload and container restart preserve pending workflow | Every turn commits transcript + checkpoint atomically; no in-process state is authoritative |
@@ -93,6 +99,11 @@ Responsibilities are split by **write ownership**, not by layer:
 | A4 | Refresh and service restart preserve pending workflow; duplicate turn ID stores once; stale revision conflicts | 04 §3, 06 §3 | Integration tests: replay, restart, concurrent-turn |
 | A5 | Preference saved in one session is recalled in another for the same visitor; clearing removes it; other visitors cannot read it | 05 §6, 04 §2 | Cross-session + cross-visitor integration tests |
 | A6 | Compose and hosted share migrations and seed; clean local start and hosted cold start pass the same smoke test | 06 §2, 07 §3, 08 §4 | `scripts/smoke.sh` in CI and post-deploy |
+| A7 | Category/detail browsing returns authoritative product and service records and supports item-kind filters | 04 §5, 06 §2 | T25–T26 |
+| A8 | Cart add/remove/quantity, integer-cent totals, reload, and availability changes are handled without silent loss | 03 §6, [v1 contracts](contracts/v1.md) | T23–T24 |
+| A9 | Services are clearly labeled fictional catalog entries; adding one never creates a booking | 03 §6, [v1 contracts](contracts/v1.md) | T25 |
+| A10 | Only actually applied saved preferences are labeled; current input/checkpoint precedence and clearing are correct | 04 §1, 05 §6 | T27 |
+| A11 | Turn provider calls and total execution obey a bounded deadline and repair allowance | 02 §2, 05 §7, [v1 contracts](contracts/v1.md) | T29 |
 
 Every test named here appears in the test matrix in [09](09-observability-testing.md#3-test-matrix).
 

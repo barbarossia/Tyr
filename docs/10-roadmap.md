@@ -4,14 +4,18 @@ Seven milestones. Each one ends with something runnable and a check a reviewer c
 Estimates are ideal engineering days for one person; they assume the design in this document set
 is accepted and do not include waiting on provider approvals.
 
-**This deliverable is documentation only.** No application code exists yet; M0 is where
-implementation starts.
+The original milestone sequence below is supplemented by the
+[revised implementation plan](11-revised-implementation-plan.md). A partial scaffold is
+preserved in commit `0d189cd`; no milestone exit criteria have been demonstrated as complete.
+H00 and H01 are authorized on the current integration branch; hosted deployment is not
+authorized. Use the revised plan for corrections, the added shop/service requirements, and the
+remaining validation work.
 
 ## 1. Sequence and rationale
 
 ```mermaid
 flowchart LR
-  M0["M0 Foundation<br/>+ deploy spike"] --> M1["M1 Data, seed,<br/>retrieval substrate"]
+  M0["M0 Buildable local<br/>foundation"] --> M1["M1 Data, seed,<br/>retrieval substrate"]
   M1 --> M2["M2 Harness core:<br/>turn, skills, checkpoint"]
   M2 --> M3["M3 RAG, citations,<br/>memory"]
   M3 --> M4["M4 Public API<br/>+ identity + limits"]
@@ -21,9 +25,9 @@ flowchart LR
 
 Why this order:
 
-- **M0 first, including a deploy spike,** because the riskiest unknowns are infrastructure
-  (container egress, outbound intercept, `run_worker_first`) and not product logic. A one-day
-  hello-world container behind the Worker retires that risk before any feature work.
+- **M0 first** establishes buildable service and frontend foundations. Container packaging is
+  completed later by H08; hosted wiring and provider validation are a separately authorized H10
+  task, not a local-foundation prerequisite.
 - **Harness before API** because the API is a thin, well-understood layer over a contract that
   only exists once the harness writes turns. Building the API first would mean inventing the
   contract twice.
@@ -34,10 +38,11 @@ Why this order:
 
 ## 2. Milestones
 
-### M0 — Foundation and deploy spike (2 days)
+### M0 — Buildable local foundation (2 days)
 
-Goal: an empty but real pipeline. `docker compose up --build --wait` succeeds and a public URL
-serves a placeholder page and a health JSON from a container.
+Goal: a buildable local application foundation. Project entry points, validated configuration,
+health behavior, and independently buildable frontends exist. Compose packaging is completed
+later by H08; hosted deployment is a separate H10 task and requires explicit authorization.
 
 Tasks:
 
@@ -47,19 +52,17 @@ Tasks:
    manifest with dummy versions.
 3. API skeleton: `/api/healthz`, `/api/readyz`, request-ID middleware, OpenAPI endpoint.
 4. Harness skeleton: `/internal/v1/healthz`, pydantic settings, DB pool, migration runner.
-5. Compose with `db` + `migrate` + `seed` stubs and health-gated order.
-6. CI jobs from [07 §3](07-build-pipeline.md#3-pipeline-stages), deploy job disabled.
-7. **Deploy spike:** Worker + one container + `/api/healthz` publicly reachable;
-   `harness.internal` intercept proven by a container-to-container call; harness container
-   connecting to Supabase with `enableInternet: true`.
+5. Replace broken root build/type-check targets and document local commands/configuration.
+6. Keep deployment inactive; no Cloudflare or Supabase resources are provisioned in this milestone.
 
 Exit criteria:
 
-- Clean clone → `docker compose up --build --wait` → `curl localhost:8080/api/healthz` returns 200.
-- The spike URL serves the health endpoint, and its logs show container → Supabase connectivity.
-- `git status` clean after a full local start (no generated files committed).
+- .NET API builds and serves dependency-free liveness when configured.
+- Python harness imports/starts with validated configuration and exposes liveness.
+- Shell and both remotes build independently; root build/type-check commands work.
+- `git status` is clean after checks (no generated artifacts committed).
 
-Retires risk R1 (container configuration) partially: the wiring is proven, not yet the sizing.
+Container and hosted configuration risks remain open for H08/H10 validation.
 
 ### M1 — Data, seed, retrieval substrate (3 days)
 

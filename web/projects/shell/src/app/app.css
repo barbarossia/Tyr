@@ -1,0 +1,56 @@
+:host {
+  display: block;
+  min-height: 100vh;
+  color: #23332d;
+  font-family: Arial, sans-serif;
+}
+
+header {
+  background: #e8f1eb;
+  padding: 1.5rem 2rem;
+}
+
+.brand {
+  color: inherit;
+  font-size: 1.5rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+header p,
+footer {
+  color: #52635a;
+}
+
+main {
+  display: grid;
+  gap: 2rem;
+  grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem);
+  margin: 0 auto;
+  max-width: 72rem;
+  padding: 2rem;
+}
+
+h1 {
+  margin-top: 0;
+}
+
+.assistant {
+  align-self: start;
+  border: 1px solid #d5dfd8;
+  border-radius: 0.75rem;
+  min-height: 20rem;
+  padding: 1rem;
+}
+
+footer {
+  border-top: 1px solid #d5dfd8;
+  padding: 1rem 2rem;
+}
+
+@media (max-width: 760px) {
+  main {
+    grid-template-columns: 1fr;
+    padding: 1rem;
+  }
+}

@@ -1,0 +1,210 @@
+<section class="assistant" aria-labelledby="assistant-heading">
+  <header class="assistant-header">
+    <h2 id="assistant-heading">Shopping assistant</h2>
+    <div class="header-actions">
+      @if (isBusy()) {
+        <span class="busy-pill" role="status" aria-live="polite">Thinking…</span>
+      }
+      <button type="button" class="new-chat-btn" (click)="resetSession()">New chat</button>
+    </div>
+  </header>
+
+  @if (notice(); as currentNotice) {
+    <div
+      class="notice"
+      [attr.data-kind]="currentNotice.kind"
+      [attr.role]="currentNotice.kind === 'info' ? 'status' : 'alert'"
+    >
+      <span class="notice-text">{{ currentNotice.text }}</span>
+      @if (canRetry()) {
+        <button
+          type="button"
+          class="retry-btn"
+          [disabled]="isBusy()"
+          (click)="retryTurn()"
+        >Retry</button>
+      }
+    </div>
+  }
+
+  @if (isCollecting() && workflow(); as currentWorkflow) {
+    <div class="workflow-banner" id="assistant-workflow-status" role="status" aria-live="polite">
+      <span class="workflow-badge">Collecting details</span>
+      <span class="workflow-question">{{
+        currentWorkflow.pendingQuestion || 'Share a bit more detail to narrow recommendations.'
+      }}</span>
+    </div>
+  }
+
+  @if (preferences().length > 0) {
+    <section class="preferences-bar" aria-label="Saved preferences">
+      <span class="preferences-label">Saved preferences:</span>
+      <ul class="preferences-list">
+        @for (pref of preferences(); track pref.key) {
+          <li class="preference-chip" [attr.data-preference-key]="pref.key">
+            <span>{{ pref.label }}</span>
+            <button
+              type="button"
+              class="preference-clear-btn"
+              (click)="clearPreference(pref.key)"
+              [attr.aria-label]="'Clear saved preference ' + pref.label"
+            >Clear</button>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
+  @if (snapshotState(); as currentSnapshot) {
+    <ol class="transcript" role="log" aria-live="polite" aria-label="Conversation">
+      @for (message of currentSnapshot.messages; track message.turnId + ':' + message.role) {
+        <li
+          class="message"
+          [class.shopper]="message.role === 'user'"
+          [class.assistant-turn]="message.role === 'assistant'"
+        >
+          <div class="message-head">
+            <strong
+              [attr.data-assistant-header]="message.role === 'assistant' ? message.turnId : null"
+              [attr.tabindex]="message.role === 'assistant' ? -1 : null"
+            >{{ message.role === 'user' ? 'You' : 'Tyr' }}</strong>
+          </div>
+          <p class="message-text">{{ message.text }}</p>
+
+          @if (message.role === 'assistant' && message.preferencesApplied.length > 0) {
+            <ul class="applied-preferences" aria-label="Applied saved preferences">
+              @for (prefKey of message.preferencesApplied; track prefKey) {
+                <li class="applied-pref-badge" [attr.data-preference-key]="prefKey">
+                  {{ formatAppliedPreference(prefKey) }}
+                </li>
+              }
+            </ul>
+          }
+
+          @if (message.role === 'assistant' && message.citations.length > 0) {
+            <div class="citations" aria-label="Sources">
+              @for (citation of orderedCitations(message.citations); track citation.id + ':' + $index) {
+                <div class="citation-item">
+                  <button
+                    type="button"
+                    class="citation-chip"
+                    [attr.data-kind]="citation.kind"
+                    [attr.aria-expanded]="isCitationExpanded(message, citation, $index)"
+                    (click)="toggleCitation(message, citation, $index)"
+                  >
+                    <span class="citation-kind">{{
+                      citation.kind === 'product' ? 'Product' : 'Policy'
+                    }}</span>
+                    <span class="citation-title">{{ citation.title }}</span>
+                  </button>
+
+                  @if (isCitationExpanded(message, citation, $index)) {
+                    <div class="citation-detail">
+                      <p class="citation-excerpt">{{ citation.excerpt }}</p>
+                      @if (citation.url) {
+                        @if (safeCitationUrl(citation.url); as validUrl) {
+                          <a
+                            class="citation-link"
+                            [href]="validUrl"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >View source</a>
+                        } @else {
+                          <span class="citation-url-plain">{{ citation.url }}</span>
+                        }
+                      }
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          }
+
+          @if (message.role === 'assistant' && message.products.length > 0) {
+            <div class="recommendations" aria-label="Recommended items">
+              @for (item of message.products; track item.productId) {
+                <article
+                  class="recommendation-card"
+                  [attr.data-kind]="item.kind"
+                  [attr.data-product-id]="item.productId"
+                >
+                  <div class="rec-header">
+                    <h3 class="rec-title">{{ item.name }}</h3>
+                    <span class="rec-price">{{ formatPriceCents(item.priceCents) }}</span>
+                  </div>
+                  <div class="rec-meta">
+                    @if (item.kind === 'service') {
+                      <span class="kind-badge" data-kind="service">Fictional service</span>
+                    } @else {
+                      <span class="kind-badge" data-kind="product">Product</span>
+                    }
+                    <span class="stock-badge" [attr.data-in-stock]="item.inStock">
+                      {{ item.inStock ? 'In stock' : 'Unavailable' }}
+                    </span>
+                  </div>
+                  <p class="rec-summary">{{ item.summary }}</p>
+                  <div class="rec-actions">
+                    <button
+                      type="button"
+                      class="open-btn"
+                      (click)="openProduct(item.productId)"
+                    >Open</button>
+                    <button
+                      type="button"
+                      class="cart-btn"
+                      [disabled]="!item.inStock"
+                      (click)="addToCart(item)"
+                    >Add to cart</button>
+                  </div>
+                </article>
+              }
+            </div>
+          }
+
+          @if (message.role === 'assistant' && message.followUp; as followUp) {
+            <div class="followup-row">
+              <button
+                type="button"
+                class="followup-btn"
+                [attr.data-kind]="followUp.kind"
+                [disabled]="isBusy()"
+                (click)="sendFollowUp(followUp.text)"
+              >{{ followUp.text }}</button>
+            </div>
+          }
+        </li>
+      } @empty {
+        <li class="empty">Ask for help finding the right item for your pet.</li>
+      }
+    </ol>
+  } @else {
+    <p class="empty">Ask for help finding the right item for your pet.</p>
+  }
+
+  <form class="composer" (submit)="submitTurn($event)">
+    <label class="composer-label" for="assistant-composer-input">Message Tyr</label>
+    <div class="composer-row">
+      <textarea
+        id="assistant-composer-input"
+        name="message"
+        rows="2"
+        [value]="draftText()"
+        [disabled]="isBusy()"
+        [placeholder]="composerPlaceholder()"
+        [attr.aria-describedby]="isCollecting() ? 'assistant-workflow-status' : null"
+        (input)="onDraftInput($event)"
+        (keydown)="onComposerKeydown($event)"
+      ></textarea>
+      <button type="submit" class="send-btn" [disabled]="!canSubmit()">Send</button>
+    </div>
+  </form>
+
+  @if (skillsState().length > 0) {
+    <p class="capabilities">I can help with:</p>
+    <ul class="skills">
+      @for (skill of skillsState(); track skill.id) {
+        <li [title]="skill.description">{{ skill.name }}</li>
+      }
+    </ul>
+  }
+</section>

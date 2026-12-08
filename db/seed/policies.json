@@ -1,0 +1,74 @@
+[
+  {
+    "id": "doc_returns",
+    "title": "Returns",
+    "topic": "returns",
+    "passages": [
+      {
+        "id": "pol_returns_60d",
+        "body": "Unused items may be returned within 60 days of delivery. Keep the original packaging and proof of purchase."
+      },
+      {
+        "id": "pol_returns_contact",
+        "body": "For returns, contact Tyr support before sending an item back. This fictional demo does not process refunds."
+      },
+      {
+        "id": "pol_returns_opened",
+        "body": "Opened food and used grooming items are excluded from the fictional returns policy."
+      }
+    ]
+  },
+  {
+    "id": "doc_shipping",
+    "title": "Shipping",
+    "topic": "shipping",
+    "passages": [
+      {
+        "id": "pol_shipping_standard",
+        "body": "Standard shipping takes 3 to 5 business days after dispatch in this fictional store."
+      },
+      {
+        "id": "pol_shipping_fee",
+        "body": "The fictional standard shipping fee is $4.99. Orders of $50.00 or more qualify for free standard shipping."
+      },
+      {
+        "id": "pol_shipping_area",
+        "body": "This demo describes fictional domestic shipping only. International shipping is not offered."
+      }
+    ]
+  },
+  {
+    "id": "doc_food",
+    "title": "Food guidance",
+    "topic": "food",
+    "passages": [
+      {
+        "id": "pol_food_guidance",
+        "body": "Food descriptions are fictional examples. Consult your veterinarian for dietary or medical advice."
+      },
+      {
+        "id": "pol_food_storage",
+        "body": "Store dry food in a sealed container in a cool, dry place. Follow the fictional package instructions."
+      }
+    ]
+  },
+  {
+    "id": "doc_grooming",
+    "title": "Grooming services",
+    "topic": "grooming",
+    "passages": [
+      {
+        "id": "pol_grooming_booking",
+        "body": "Grooming services are fictional catalog entries. Adding a service to the cart does not create an appointment."
+      },
+      {
+        "id": "pol_grooming_safety",
+        "body": "A grooming consultation is not veterinary care. Ask your veterinarian about health or skin concerns."
+      },
+      {
+        "id": "pol_grooming_cancel",
+        "body": "This demo does not accept real bookings, payments, or cancellations."
+      }
+    ]
+  }
+]

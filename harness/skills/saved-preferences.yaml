@@ -1,0 +1,9 @@
+id: saved-preferences
+version: 1.0.0
+name: Saved preferences
+description: Remember an explicitly requested pet, category, or budget preference for future chats.
+inputs: []
+tools: [memory.upsert]
+steps:
+  - {id: save, kind: tool, action: memory.upsert}
+  - {id: answer, kind: terminal, action: respond}

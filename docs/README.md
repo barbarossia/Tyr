@@ -7,6 +7,15 @@ in [`../agent.md`](../agent.md); `agent.md` remains the authority on requirement
 
 ## Reading order
 
+Read [Revised implementation plan](11-revised-implementation-plan.md) first for the current
+status, documentation corrections, and remaining milestones. It takes precedence over
+conflicting execution details below; `agent.md` remains the requirements authority.
+Use [Agent execution and handoff plan](12-agent-execution-plan.md) to assign the work to
+other agents with explicit ownership, prerequisites, validation, and result reports.
+For the next assignments, read the [Wave 2 code review](13-wave2-code-review.md) and
+[Wave 3 execution plan](14-wave3-execution-plan.md). They record the reviewed revision,
+reproduced defects, and the acceptance gates before shell integration.
+
 | # | Document | Answers |
 | --- | --- | --- |
 | 01 | [Overview](01-overview.md) | What are we building, what is out of scope, how does each interview step map to a mechanism? |
@@ -19,6 +28,10 @@ in [`../agent.md`](../agent.md); `agent.md` remains the authority on requirement
 | 08 | [Deployment](08-deployment.md) | How is this wired on Cloudflare and Supabase, and how does it run locally? |
 | 09 | [Observability and Testing](09-observability-testing.md) | How do we trace a turn and prove each acceptance criterion? |
 | 10 | [Roadmap](10-roadmap.md) | In what order do we build it, and what are the exit criteria and risks? |
+| 11 | [Revised implementation plan](11-revised-implementation-plan.md) | What exists now, what needs correction, and what remains to implement and verify? |
+| 12 | [Agent execution and handoff plan](12-agent-execution-plan.md) | Which agent owns each task, what can run in parallel, and what evidence must each handoff include? |
+| 13 | [Wave 2 code review](13-wave2-code-review.md) | Which implementation checks pass, which defects were reproduced, and what remains unverified? |
+| 14 | [Wave 3 execution plan](14-wave3-execution-plan.md) | How should agents complete and verify the backend before H07? |
 
 Start at 01. Documents 03–06 are the ones an engineer implements from; 07–09 are the ones
 that make the demo reproducible; 10 is the schedule.
@@ -50,6 +63,12 @@ M0; bumps are a deliberate, reviewed change.
 
 ## Status
 
-Planning only — **no application code exists in this repository yet**. `docs/` plus `agent.md`
-is the complete input to milestone M0 ([10](10-roadmap.md)). Nothing here has been deployed;
-every hosted claim is a plan that M6 must verify against the running system.
+H00, H01, H02, H05, H06, and the Wave 2 review defect fixes (`R01`–`R10`, recorded in
+[the review-fixes report](handoffs/copilot-review-fixes-result.md)) are committed on
+`feature/implement-shop-assistant`. Three frontend builds/development compilations, the .NET
+build and API unit tests (2 passed), 18 remote component tests (with default `test-web.mjs`
+explicitly reporting missing H07 shell specs), Python lint/formatting, and 45 Python unit and
+regression tests pass. Five live PostgreSQL/pgvector database tests remain blocked/skipped
+without a disposable database server. Remaining Wave 3 implementation (`H03`, `H04`),
+`H07`–`H09`, and separately authorized `H10` hosted deployment remain pending. See the
+[review](13-wave2-code-review.md) and [next-phase plan](14-wave3-execution-plan.md).

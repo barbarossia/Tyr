@@ -1,0 +1,264 @@
+:host {
+  color: #132a1e;
+  display: block;
+}
+
+.assistant {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.assistant-header,
+.header-actions,
+.rec-header,
+.rec-meta,
+.rec-actions,
+.composer-row {
+  align-items: center;
+  display: flex;
+  gap: 0.5rem;
+}
+
+.assistant-header,
+.rec-header {
+  justify-content: space-between;
+}
+
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+button {
+  background: #ffffff;
+  border: 1px solid #8fa399;
+  border-radius: 0.4rem;
+  color: #132a1e;
+  cursor: pointer;
+  font: inherit;
+  padding: 0.35rem 0.65rem;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.send-btn,
+.cart-btn:not(:disabled) {
+  background: #14532d;
+  border-color: #14532d;
+  color: #ffffff;
+}
+
+.busy-pill,
+.workflow-badge,
+.kind-badge,
+.stock-badge,
+.applied-pref-badge {
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0.15rem 0.55rem;
+}
+
+.busy-pill,
+.workflow-badge {
+  background: #e2ede6;
+  color: #132a1e;
+}
+
+.notice {
+  align-items: center;
+  background: #eef6ff;
+  border: 1px solid #93c5fd;
+  border-radius: 0.5rem;
+  color: #102a43;
+  display: flex;
+  gap: 0.75rem;
+  justify-content: space-between;
+  padding: 0.6rem 0.75rem;
+}
+
+.notice[data-kind='warn'] {
+  background: #fff7ed;
+  border-color: #fdba74;
+  color: #7c2d12;
+}
+
+.notice[data-kind='error'] {
+  background: #fef2f2;
+  border-color: #fca5a5;
+  color: #7f1d1d;
+}
+
+.workflow-banner,
+.preferences-bar {
+  align-items: center;
+  background: #f4f8f5;
+  border: 1px solid #cfe0d5;
+  border-radius: 0.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+}
+
+.preferences-list,
+.applied-preferences,
+.skills,
+.transcript {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.transcript {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.message {
+  background: #f1f5f2;
+  border-radius: 0.5rem;
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem;
+}
+
+.message.shopper {
+  background: #e7efff;
+  color: #102a43;
+}
+
+.message-text,
+.citation-excerpt {
+  white-space: pre-wrap;
+}
+
+.preference-chip {
+  align-items: center;
+  background: #ffffff;
+  border: 1px solid #bdd1c5;
+  border-radius: 999px;
+  display: inline-flex;
+  gap: 0.4rem;
+  padding: 0.15rem 0.35rem 0.15rem 0.65rem;
+}
+
+.preference-clear-btn {
+  border-radius: 999px;
+  font-size: 0.8rem;
+  padding: 0.1rem 0.45rem;
+}
+
+.applied-pref-badge {
+  background: #dcfce7;
+  color: #14532d;
+}
+
+.citations,
+.recommendations {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.citation-chip {
+  align-items: center;
+  display: inline-flex;
+  gap: 0.4rem;
+  text-align: left;
+}
+
+.citation-kind {
+  background: #e2ede6;
+  border-radius: 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.1rem 0.35rem;
+}
+
+.citation-detail {
+  background: #ffffff;
+  border-left: 3px solid #6b8f7a;
+  display: grid;
+  gap: 0.35rem;
+  margin-top: 0.35rem;
+  padding: 0.5rem 0.75rem;
+}
+
+.citation-link {
+  color: #1d4ed8;
+  width: fit-content;
+}
+
+.recommendation-card {
+  background: #ffffff;
+  border: 1px solid #cfe0d5;
+  border-radius: 0.5rem;
+  display: grid;
+  gap: 0.45rem;
+  padding: 0.65rem 0.75rem;
+}
+
+.rec-price {
+  font-weight: 700;
+}
+
+.kind-badge {
+  background: #e7efff;
+  color: #102a43;
+}
+
+.kind-badge[data-kind='service'] {
+  background: #fef3c7;
+  color: #78350f;
+}
+
+.stock-badge[data-in-stock='true'] {
+  background: #dcfce7;
+  color: #14532d;
+}
+
+.stock-badge[data-in-stock='false'] {
+  background: #fee2e2;
+  color: #7f1d1d;
+}
+
+.followup-btn {
+  background: #f8fafc;
+  border-color: #64748b;
+}
+
+.composer {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.composer-label,
+.capabilities,
+.empty {
+  color: #3f5248;
+  font-size: 0.9rem;
+}
+
+.composer-row textarea {
+  border: 1px solid #8fa399;
+  border-radius: 0.4rem;
+  flex: 1;
+  font: inherit;
+  padding: 0.5rem;
+  resize: vertical;
+}
+
+.skills li {
+  background: #e8f1eb;
+  border-radius: 1rem;
+  font-size: 0.85rem;
+  padding: 0.2rem 0.6rem;
+}

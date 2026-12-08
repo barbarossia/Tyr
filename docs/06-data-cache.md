@@ -19,10 +19,14 @@ erDiagram
   embedding_models ||--o{ policy_passage_embeddings : "vectors"
 ```
 
-Two roles: `tyr_app` (read/write on every table, used only by the harness) and `tyr_api`
-(`SELECT` on every table plus `INSERT/UPDATE` on `visitors`, used only by the API). The API's
-single write is the visitor row created when the cookie is minted; it never writes conversation
-state.
+Two roles: `tyr_app` (read/write on every table in `tyr` plus sequence usage, used only by the
+harness) and `tyr_api` (`SELECT` on every table in `tyr` plus `INSERT/UPDATE` on `visitors`,
+used only by the API). The API's single write is the visitor row created when the cookie is
+minted; it never writes conversation state. Migration `0002_roles_and_indexes.sql` creates the
+roles as `NOLOGIN` if absent and applies these schema/table/sequence privileges. Runtime login
+credentials are never committed; `harness/app/db/roles.py` provisions `LOGIN` passwords from
+externally supplied environment variables (`TYR_APP_PASSWORD`, `TYR_API_PASSWORD`) via an
+administrative connection (`DB_ADMIN_URL` or `DB_URL`).
 
 ## 2. DDL
 
@@ -47,30 +51,22 @@ CREATE TABLE tyr.visitors (
 
 -- ---------- conversation ----------
 CREATE TABLE tyr.sessions (
-  session_id        uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  session_id        uuid PRIMARY KEY,
   visitor_id        uuid NOT NULL REFERENCES tyr.visitors(visitor_id),
   status            text NOT NULL DEFAULT 'active' CHECK (status IN ('active','closed')),
   revision          integer NOT NULL DEFAULT 0 CHECK (revision >= 0),
-  active_skill      text,
-  workflow_version  text,
-  collected_fields  jsonb NOT NULL DEFAULT '{}'::jsonb,
-  pending_question  jsonb,
   created_at        timestamptz NOT NULL DEFAULT now(),
-  updated_at        timestamptz NOT NULL DEFAULT now(),
-  closed_at         timestamptz
+  updated_at        timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX sessions_by_visitor ON tyr.sessions (visitor_id, updated_at DESC);
 
 CREATE TABLE tyr.turns (
   session_id    uuid NOT NULL REFERENCES tyr.sessions(session_id) ON DELETE CASCADE,
   turn_id       uuid NOT NULL,
-  seq           integer NOT NULL,
-  role          text NOT NULL CHECK (role IN ('user','assistant')),
-  text          text NOT NULL,
-  citations     jsonb NOT NULL DEFAULT '[]'::jsonb,
-  products      jsonb NOT NULL DEFAULT '[]'::jsonb,
-  fallback      text,
-  request_id    text NOT NULL,
+  seq           integer NOT NULL CHECK (seq > 0),
+  user_text     text NOT NULL,
+  result        jsonb NOT NULL,           -- complete successful assistant result for exact replay
+  request_id    uuid NOT NULL,
   request_hash  text NOT NULL,           -- sha256(message) for turn_id reuse detection
   created_at    timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (session_id, turn_id),
@@ -79,19 +75,14 @@ CREATE TABLE tyr.turns (
 CREATE INDEX turns_by_session_seq ON tyr.turns (session_id, seq);
 
 CREATE TABLE tyr.checkpoints (
-  checkpoint_id    uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  session_id       uuid NOT NULL REFERENCES tyr.sessions(session_id) ON DELETE CASCADE,
+  session_id       uuid PRIMARY KEY REFERENCES tyr.sessions(session_id) ON DELETE CASCADE,
   skill            text NOT NULL,
   workflow_version text NOT NULL,
-  state            text NOT NULL CHECK (state IN ('collecting','answering')),
+  state            text NOT NULL CHECK (state IN ('idle','collecting','answering')),
   fields           jsonb NOT NULL DEFAULT '{}'::jsonb,
-  pending_question jsonb,
-  superseded_by    uuid REFERENCES tyr.checkpoints(checkpoint_id),
-  created_at       timestamptz NOT NULL DEFAULT now(),
+  pending_question text,
   updated_at       timestamptz NOT NULL DEFAULT now()
 );
-CREATE UNIQUE INDEX one_active_checkpoint
-  ON tyr.checkpoints (session_id) WHERE superseded_by IS NULL;
 
 CREATE TABLE tyr.preferences (
   visitor_id uuid NOT NULL REFERENCES tyr.visitors(visitor_id),
@@ -104,14 +95,14 @@ CREATE TABLE tyr.preferences (
 
 CREATE TABLE tyr.retrieval_events (
   event_id      bigserial PRIMARY KEY,
-  request_id    text NOT NULL,
-  session_id    uuid NOT NULL REFERENCES tyr.sessions(session_id) ON DELETE CASCADE,
+  request_id    uuid NOT NULL,
+  session_id    uuid NOT NULL,
   turn_id       uuid NOT NULL,
   kind          text NOT NULL CHECK (kind IN ('product','policy')),
-  query         text NOT NULL,
   filters       jsonb NOT NULL DEFAULT '{}'::jsonb,
   evidence_ids  text[] NOT NULL,
-  created_at    timestamptz NOT NULL DEFAULT now()
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  FOREIGN KEY (session_id, turn_id) REFERENCES tyr.turns(session_id, turn_id) ON DELETE CASCADE
 );
 CREATE INDEX retrieval_by_turn ON tyr.retrieval_events (session_id, turn_id);
 
@@ -119,23 +110,23 @@ CREATE INDEX retrieval_by_turn ON tyr.retrieval_events (session_id, turn_id);
 CREATE TABLE tyr.products (
   product_id   text PRIMARY KEY,
   name         text NOT NULL,
-  species      text[] NOT NULL CHECK (species <@ ARRAY['cat','dog','bird','fish','small-pet']),
+  species      text[] NOT NULL CHECK (cardinality(species) > 0 AND species <@ ARRAY['cat','dog','bird','fish','small-pet']),
   category     text NOT NULL CHECK (category IN ('toy','food','bed','litter','grooming','travel')),
+  kind         text NOT NULL DEFAULT 'product' CHECK (kind IN ('product','service')),
   price_cents  integer NOT NULL CHECK (price_cents > 0),
-  currency     char(3) NOT NULL DEFAULT 'USD',
+  currency     text NOT NULL DEFAULT 'USD' CHECK (currency = 'USD'),
   in_stock     boolean NOT NULL DEFAULT true,
   summary      text NOT NULL,
   image_alt    text NOT NULL,
   attributes   jsonb NOT NULL DEFAULT '{}'::jsonb
 );
-CREATE INDEX products_eligibility ON tyr.products (category, price_cents) INCLUDE (species, in_stock);
+CREATE INDEX products_eligibility ON tyr.products (category, price_cents) INCLUDE (species, in_stock, kind);
 
 CREATE TABLE tyr.policy_documents (
   doc_id     text PRIMARY KEY,
   title      text NOT NULL,
   topic      text NOT NULL CHECK (topic IN ('returns','shipping','food','grooming')),
-  version    text NOT NULL,
-  updated_at timestamptz NOT NULL DEFAULT now()
+  version    text NOT NULL
 );
 
 CREATE TABLE tyr.policy_passages (
@@ -152,8 +143,7 @@ CREATE TABLE tyr.embedding_models (
   model_id   text PRIMARY KEY,          -- 'text-embedding-3-small', 'deterministic-v1'
   provider   text NOT NULL,
   dimension  integer NOT NULL CHECK (dimension = 1536),
-  metric     text NOT NULL DEFAULT 'cosine' CHECK (metric = 'cosine'),
-  created_at timestamptz NOT NULL DEFAULT now()
+  metric     text NOT NULL DEFAULT 'cosine' CHECK (metric = 'cosine')
 );
 
 CREATE TABLE tyr.product_embeddings (
@@ -177,15 +167,24 @@ CREATE TABLE tyr.seed_versions (
 );
 ```
 
-`turns.request_hash` is what lets the harness distinguish "retry of the same turn" (return the
-stored result) from "same `turnId`, different content" (409 `turn_id_reused`).
+The table definition above reflects `0001_init.sql` together with `0002_roles_and_indexes.sql`
+(which adds `turns_by_session_seq`, `retrieval_by_turn`, and the `tyr_app`/`tyr_api` privilege
+grants): one `turns` row contains the shopper input and complete assistant result; the snapshot
+layer expands it into two messages. The `migrate` runner bootstraps `schema_migrations` before
+applying migration files. Preserve `0001_init.sql`; corrections use subsequent numbered
+migrations.
+
+`turns.request_hash` distinguishes a retry of the same normalized message (return the stored
+result) from reuse of the same `turnId` with different content (409 `turn_id_reused`).
+`products.kind` distinguishes physical products from fictional services; `in_stock` means
+available for either. Cart persistence is client-side and stores item IDs/quantities only.
 
 ## 3. Invariants the schema enforces
 
 | Invariant | Mechanism |
 | --- | --- |
-| One active checkpoint per session | Partial unique index `one_active_checkpoint` |
-| One assistant result per turn | `PRIMARY KEY (session_id, turn_id)` |
+| At most one current checkpoint per session | `checkpoints.session_id` primary key |
+| One complete result per turn | `PRIMARY KEY (session_id, turn_id)` |
 | Ordered transcript with no gaps | `UNIQUE (session_id, seq)` |
 | Preferences are visitor-scoped and explicit-only | `PRIMARY KEY (visitor_id, key)`, `CHECK (source = 'explicit')` |
 | Only supported preference keys | `CHECK` on `key` |
@@ -198,19 +197,22 @@ run in one transaction; no single-row update is done "best effort".
 ## 4. Vector index policy
 
 - **Model and dimension are recorded, not assumed.** `embedding_models` holds the model ID,
-  dimension, and metric. Startup checks that the configured `EMBEDDING_MODEL` row exists and that
-  its `dimension` equals the harness constant; mismatch fails readiness instead of silently
-  degrading recall.
-- **One index per corpus per model.** Indexes are partial on `model_id` so re-indexing a new model
-  can run alongside the old one:
+  dimension, and metric. Startup/readiness checks that the configured `model_id` row exists
+  with `dimension = 1536` and `metric = 'cosine'`, that `schema_migrations` and
+  `seed_versions` are populated, and that both `products` and `policy_passages` are non-empty
+  with zero missing embeddings for the active `model_id`; any mismatch fails readiness instead
+  of silently degrading recall.
+- **One index per corpus per model.** Indexes are partial on `model_id` and named with a
+  normalized model slug (for example `_text_embedding_3_small` or `_deterministic_v1`) so
+  re-indexing a new model can run alongside the old one:
 
 ```sql
-CREATE INDEX product_embeddings_hnsw
+CREATE INDEX IF NOT EXISTS product_embeddings_hnsw_text_embedding_3_small
   ON tyr.product_embeddings USING hnsw (embedding vector_cosine_ops)
   WITH (m = 16, ef_construction = 64)
   WHERE model_id = 'text-embedding-3-small';
 
-CREATE INDEX policy_embeddings_hnsw
+CREATE INDEX IF NOT EXISTS policy_embeddings_hnsw_text_embedding_3_small
   ON tyr.policy_passage_embeddings USING hnsw (embedding vector_cosine_ops)
   WITH (m = 16, ef_construction = 64)
   WHERE model_id = 'text-embedding-3-small';
@@ -241,8 +243,10 @@ corpus is indexed in both profiles and an index is never left pointing at a mode
 
 ### Migrations
 
-- Plain SQL files: `db/migrations/0001_init.sql`, `0002_…`, ordered, immutable once merged.
-- A 40-line runner in `harness/app/db/migrations.py` applies pending files inside a transaction,
+- Plain SQL files: `db/migrations/0001_init.sql`, `0002_roles_and_indexes.sql`, ordered
+  numerically by prefix, immutable once merged.
+- The runner in `harness/app/db/migrate.py` validates ordered numeric prefixes without
+  duplicate versions, applies pending files inside a transaction under an advisory lock,
   records `version`, `name`, `checksum`, and refuses to start if a previously applied file's
   checksum changed.
 - **Nothing migrates on application startup in the hosted environment.** Migrations run as a
@@ -254,29 +258,30 @@ corpus is indexed in both profiles and an index is never left pointing at a mode
 
 ### Seed
 
-`db/seed/` contains three files:
+`db/seed/` contains two corpus files:
 
 | File | Content |
 | --- | --- |
-| `products.json` | 24 products across species/category, including the boundary set required by [01](01-overview.md#reviewer-walkthrough--mechanism) |
-| `policies.json` | 4 documents, 11 passages, each passage 60–200 words with a stable `passage_id` |
-| `preferences-fixtures.json` | Test-only; not applied to the demo database |
+| `products.json` | 24 catalog entries (22 physical products and 2 fictional services) across species/category, including the boundary set required by [01](01-overview.md#reviewer-walkthrough--mechanism) |
+| `policies.json` | 4 documents, 11 passages with stable `passage_id` values across `returns`, `shipping`, `food`, and `grooming` |
 
 Seed rules:
 
-1. **Idempotent upsert by primary key**, driven by a checksum of the three files stored in
-   `seed_versions`. Re-running with an unchanged checksum is a no-op (and is what CI asserts).
-2. **Deterministic IDs.** `prod_pounce_mouse`, `pol_returns_60d`. Tests reference these strings;
-   changing one is a deliberate test update.
+1. **Idempotent upsert by primary key**, driven by a SHA-256 checksum of `products.json`,
+   `policies.json`, and the active `model_id` stored in `seed_versions`. Re-running with an
+   unchanged checksum is a no-op (and is what CI asserts).
+2. **Deterministic IDs.** `prod_pounce_mouse`, `prod_felt_ball`, `prod_puzzle_box`,
+   `prod_cat_wand`, `prod_sold_out_mouse`, `prod_nail_trim`, `pol_returns_60d`. Tests
+   reference these strings; changing one is a deliberate test update.
 3. **The $20 boundary is data, not code.** The seed must contain `$19.99`, `$20.00`, `$21.00`,
    and one `in_stock = false` item in the cat/toy slice, so both comparator modes are testable
    (`exclusive` includes 19.99 and excludes 20.00; `inclusive` includes 20.00). A seed test
    asserts this.
-4. **Embeddings are generated, not committed.** `db/embeddings/seed_embeddings.py` reads the
-   configured provider (hosted or deterministic), writes rows for the active `model_id`, and
-   records the model in `embedding_models` first. It is the only place that knows how seed text
-   becomes a vector.
-5. **Seed never touches `sessions`, `turns`, `checkpoints`, or `preferences`.**
+4. **Embeddings are generated, not committed.** `harness/app/db/seed.py` reads the configured
+   provider (hosted or deterministic), writes rows for the active `model_id`, records the model
+   in `embedding_models` first, and creates the partial HNSW indexes for that `model_id`.
+5. **Seed never touches `visitors`, `sessions`, `turns`, `checkpoints`, `preferences`, or
+   `retrieval_events`.**
 
 ### Volume expectations
 
