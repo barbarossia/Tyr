@@ -6,15 +6,16 @@ use this plan for execution. [`agent.md`](../agent.md) remains the requirements 
 
 ## Current state and authorization
 
-- H00 (`docs/contracts/v1.md`) and H01 (`docs/handoffs/H01-result.md`) are committed, and Wave 2
-  (`H02`, `H05`, `H06`) is integrated on `feature/implement-shop-assistant`.
-- H05 (`catalog` remote, 10 Vitest tests) and H06 (`assistant` remote, 8 Vitest tests) are
-  complete and verified.
-- H02 (`db/**`, `harness/app/db/**`, `harness/app/memory.py`) passed `ruff` and 22 unit/protocol
-  tests; its 5 live PostgreSQL + pgvector tests and H01's FastAPI `uvicorn` startup remain
-  `blocked` until a PostgreSQL + pgvector instance is available.
-- Wave 3 (`H03` harness execution and `H04` public API) and later waves await user authorization;
-  hosted deployment (`H10`) is not authorized.
+- H00 (`docs/contracts/v1.md`), H01 (`docs/handoffs/H01-result.md`), Wave 2 (`H02`, `H05`, `H06`),
+  and the reviewed defect fixes (`R01`–`R10` in `docs/handoffs/copilot-review-fixes-result.md`)
+  are committed on `feature/implement-shop-assistant`.
+- H05 (`catalog` remote, 10 Vitest tests with shell-owned server filtering) and H06 (`assistant`
+  remote, 8 Vitest tests) are verified at the component level; `shell` tests remain pending H07.
+- Python unit/regression checks (45 passed) and `.NET` unit checks (2 passed) pass; H02's 5 live
+  PostgreSQL + pgvector tests and H01's FastAPI `uvicorn` startup remain `blocked` until a
+  disposable PostgreSQL + pgvector >= 0.7 instance is available.
+- Full `H03` harness completion, `H04` business routes/auth/OpenAPI types, `H07`–`H09`, and
+  separately authorized `H10` hosted deployment remain pending.
 - Preserve the existing scaffold. Commit `0d189cd` on
   `feature/implement-shop-assistant` contains the partial implementation and was pushed
   to the remote. Do not roll it back as part of planning.

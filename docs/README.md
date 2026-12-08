@@ -63,11 +63,12 @@ M0; bumps are a deliberate, reviewed change.
 
 ## Status
 
-H00, H01, H02, H05, and H06 are integrated on `feature/implement-shop-assistant`. Review of
-`ece4e67` reconfirmed three frontend builds/development compilations, the .NET build, 18 remote
-component tests, Python lint/formatting, and 22 passing Python tests. Five live database tests
-skipped. The default web test command fails on the absent shell specs, and the packaged harness
-manifest has a parser error. The review records additional harness/API defects for H03/H04.
-H02 remains partial until live database checks pass. See the [review](13-wave2-code-review.md)
-and [next-phase plan](14-wave3-execution-plan.md); implementation and hosted deployment have
-not been authorized by the review/planning request.
+H00, H01, H02, H05, H06, and the Wave 2 review defect fixes (`R01`–`R10`, recorded in
+[the review-fixes report](handoffs/copilot-review-fixes-result.md)) are committed on
+`feature/implement-shop-assistant`. Three frontend builds/development compilations, the .NET
+build and API unit tests (2 passed), 18 remote component tests (with default `test-web.mjs`
+explicitly reporting missing H07 shell specs), Python lint/formatting, and 45 Python unit and
+regression tests pass. Five live PostgreSQL/pgvector database tests remain blocked/skipped
+without a disposable database server. Remaining Wave 3 implementation (`H03`, `H04`),
+`H07`–`H09`, and separately authorized `H10` hosted deployment remain pending. See the
+[review](13-wave2-code-review.md) and [next-phase plan](14-wave3-execution-plan.md).
