@@ -6,10 +6,15 @@ use this plan for execution. [`agent.md`](../agent.md) remains the requirements 
 
 ## Current state and authorization
 
-- H00 contracts are complete, and the H01 foundation builds and passes local frontend/API smoke
-  checks (harness uvicorn startup remains pending a local PostgreSQL instance). The user has
-  authorized Wave 2 (`H02`, `H05`, `H06`) on the current integration branch. Hosted deployment
-  (`H10`) is not authorized.
+- H00 (`docs/contracts/v1.md`) and H01 (`docs/handoffs/H01-result.md`) are committed, and Wave 2
+  (`H02`, `H05`, `H06`) is integrated on `feature/implement-shop-assistant`.
+- H05 (`catalog` remote, 10 Vitest tests) and H06 (`assistant` remote, 8 Vitest tests) are
+  complete and verified.
+- H02 (`db/**`, `harness/app/db/**`, `harness/app/memory.py`) passed `ruff` and 22 unit/protocol
+  tests; its 5 live PostgreSQL + pgvector tests and H01's FastAPI `uvicorn` startup remain
+  `blocked` until a PostgreSQL + pgvector instance is available.
+- Wave 3 (`H03` harness execution and `H04` public API) and later waves await user authorization;
+  hosted deployment (`H10`) is not authorized.
 - Preserve the existing scaffold. Commit `0d189cd` on
   `feature/implement-shop-assistant` contains the partial implementation and was pushed
   to the remote. Do not roll it back as part of planning.

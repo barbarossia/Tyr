@@ -58,10 +58,11 @@ M0; bumps are a deliberate, reviewed change.
 
 ## Status
 
-A partial application scaffold was preserved in commit `0d189cd` on
-`feature/implement-shop-assistant`. H00 contracts (`docs/contracts/v1.md`) and the H01
-foundation (`docs/handoffs/H01-result.md`) are implemented, with harness server startup still
-pending a local PostgreSQL instance. Wave 2 (`H02`, `H05`, `H06`) is authorized on the current
-integration branch; hosted deployment (`H10`) is not authorized. See [the revised
+H00 (`docs/contracts/v1.md`), H01 (`docs/handoffs/H01-result.md`), and Wave 2 (`H02`, `H05`,
+`H06`) are integrated on `feature/implement-shop-assistant`. Frontend builds/typecheck, `.NET`
+build, catalog/assistant Vitest suites (18 tests), `ruff`, and 22 Python unit/protocol tests
+pass; live PostgreSQL + pgvector checks (5 skipped tests in H02 and harness server startup in
+H01) remain blocked until PostgreSQL + pgvector is available. Wave 3 (`H03`, `H04`) awaits user
+authorization; hosted deployment (`H10`) is not authorized. See [the revised
 plan](11-revised-implementation-plan.md) and [execution handoff](12-agent-execution-plan.md)
 for the current scope.

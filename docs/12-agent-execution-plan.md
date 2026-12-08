@@ -27,8 +27,9 @@ Do not assume that `e540c64` contains this handoff document or future dependency
 ## Instructions for the coordinator
 
 1. Confirm which tasks the user authorizes. Keep hosted deployment separate from local work.
-   H00 and H01 are integrated first; Wave 2 (`H02`, `H05`, `H06`) is currently authorized, and
-   `H10` is not authorized.
+   H00, H01, and Wave 2 (`H02`, `H05`, `H06`) are integrated (with live PostgreSQL checks noted
+   as blocked without a DB server); Wave 3 (`H03`, `H04`) awaits authorization, and `H10` is not
+   authorized.
 2. Fetch the remote, inspect the working tree, and record the integration branch's current SHA.
 3. Assign each task a named owner, its base SHA, a separate branch/worktree, and its report path.
 4. Run only the tasks whose prerequisites are complete. Use the wave schedule below.
