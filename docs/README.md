@@ -12,6 +12,9 @@ status, documentation corrections, and remaining milestones. It takes precedence
 conflicting execution details below; `agent.md` remains the requirements authority.
 Use [Agent execution and handoff plan](12-agent-execution-plan.md) to assign the work to
 other agents with explicit ownership, prerequisites, validation, and result reports.
+For the next assignments, read the [Wave 2 code review](13-wave2-code-review.md) and
+[Wave 3 execution plan](14-wave3-execution-plan.md). They record the reviewed revision,
+reproduced defects, and the acceptance gates before shell integration.
 
 | # | Document | Answers |
 | --- | --- | --- |
@@ -27,6 +30,8 @@ other agents with explicit ownership, prerequisites, validation, and result repo
 | 10 | [Roadmap](10-roadmap.md) | In what order do we build it, and what are the exit criteria and risks? |
 | 11 | [Revised implementation plan](11-revised-implementation-plan.md) | What exists now, what needs correction, and what remains to implement and verify? |
 | 12 | [Agent execution and handoff plan](12-agent-execution-plan.md) | Which agent owns each task, what can run in parallel, and what evidence must each handoff include? |
+| 13 | [Wave 2 code review](13-wave2-code-review.md) | Which implementation checks pass, which defects were reproduced, and what remains unverified? |
+| 14 | [Wave 3 execution plan](14-wave3-execution-plan.md) | How should agents complete and verify the backend before H07? |
 
 Start at 01. Documents 03–06 are the ones an engineer implements from; 07–09 are the ones
 that make the demo reproducible; 10 is the schedule.
@@ -58,11 +63,11 @@ M0; bumps are a deliberate, reviewed change.
 
 ## Status
 
-H00 (`docs/contracts/v1.md`), H01 (`docs/handoffs/H01-result.md`), and Wave 2 (`H02`, `H05`,
-`H06`) are integrated on `feature/implement-shop-assistant`. Frontend builds/typecheck, `.NET`
-build, catalog/assistant Vitest suites (18 tests), `ruff`, and 22 Python unit/protocol tests
-pass; live PostgreSQL + pgvector checks (5 skipped tests in H02 and harness server startup in
-H01) remain blocked until PostgreSQL + pgvector is available. Wave 3 (`H03`, `H04`) awaits user
-authorization; hosted deployment (`H10`) is not authorized. See [the revised
-plan](11-revised-implementation-plan.md) and [execution handoff](12-agent-execution-plan.md)
-for the current scope.
+H00, H01, H02, H05, and H06 are integrated on `feature/implement-shop-assistant`. Review of
+`ece4e67` reconfirmed three frontend builds/development compilations, the .NET build, 18 remote
+component tests, Python lint/formatting, and 22 passing Python tests. Five live database tests
+skipped. The default web test command fails on the absent shell specs, and the packaged harness
+manifest has a parser error. The review records additional harness/API defects for H03/H04.
+H02 remains partial until live database checks pass. See the [review](13-wave2-code-review.md)
+and [next-phase plan](14-wave3-execution-plan.md); implementation and hosted deployment have
+not been authorized by the review/planning request.

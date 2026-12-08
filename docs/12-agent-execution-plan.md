@@ -4,6 +4,10 @@ Use this document to assign bounded implementation tasks to other agents. It des
 future execution. Creating this plan does not resume implementation or dispatch agents.
 An agent starts only after the user assigns a task and authorizes its execution.
 
+For the post-Wave-2 assignments, also follow the [code review](13-wave2-code-review.md) and
+[Wave 3 execution plan](14-wave3-execution-plan.md). H02 is integrated but remains partial;
+the newer plan specifies conditional H03/H04 development and the mandatory live acceptance gate.
+
 ## Starting point
 
 - Repository: `https://github.com/barbarossia/Tyr`.
