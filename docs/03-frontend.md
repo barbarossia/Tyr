@@ -101,9 +101,12 @@ export interface Citation {
   url: string | null;
 }
 
-export interface ProductCard {
+export interface CatalogItem {
   productId: string;
   name: string;
+  species: Array<'cat' | 'dog' | 'bird' | 'fish' | 'small-pet'>;
+  category: 'toy' | 'food' | 'bed' | 'litter' | 'grooming' | 'travel';
+  kind: 'product' | 'service';
   priceCents: number;
   currency: 'USD';
   inStock: boolean;
@@ -119,8 +122,9 @@ export interface SessionSnapshot {
     role: 'user' | 'assistant';
     text: string;
     citations: Citation[];
-    products: ProductCard[];
+    products: CatalogItem[];
     followUp: { text: string; kind: 'clarify' | 'suggest' } | null;
+    preferencesApplied: Array<'preferredSpecies' | 'preferredCategory' | 'preferredBudgetCents'>;
   }>;
   workflow: {
     skill: string | null;
@@ -140,11 +144,15 @@ export interface AssistantProps {
 }
 
 export interface CatalogProps {
-  products: ProductCard[];
+  products: CatalogItem[];
   selectedProductId: string | null;
   loading: boolean;
 }
 ```
+
+The API snapshot is the durable part of this view model. The shell adds transient `busy` and
+`notice` values; they are not persisted by the API. Catalog item and turn fields follow
+[`contracts/v1.md`](contracts/v1.md).
 
 Event names and payloads (all `bubbles: true, composed: true`, `detail` type-checked by the
 shell's listener):
@@ -154,6 +162,9 @@ shell's listener):
 | `tyr:turn-intent` | assistant | `{ message: string }` | Mint `turnId`, POST turn, update snapshot |
 | `tyr:product-open` | assistant, catalog | `{ productId: string }` | Navigate to `/catalog/:id`, load detail |
 | `tyr:product-add-to-chat` | catalog | `{ productId: string }` | Pin the product into the chat composer as a chip |
+| `tyr:cart-add` | catalog | `{ productId: string, quantity: number }` | Validate and add/update cart entry in shell |
+| `tyr:cart-remove` | catalog | `{ productId: string }` | Remove cart entry in shell |
+| `tyr:cart-quantity-change` | catalog | `{ productId: string, quantity: number }` | Validate and update quantity in shell |
 | `tyr:session-reset` | assistant | `{}` | Create a new session, keep preferences |
 | `tyr:preference-clear` | assistant | `{ key: string }` | `DELETE /api/v1/preferences/{key}` |
 | `tyr:retry` | assistant | `{}` | Retry the last failed turn with the same `turnId` |
@@ -205,10 +216,13 @@ Rate limit: `429` → composer disabled with a countdown from `Retry-After`; no 
 
 ## 6. Product grid
 
-The catalog remote renders product cards from `species`, `category`, and price filters it
-receives as props. Detail view is a route in the shell (`/catalog/:id`) that renders a second
-instance of the remote in `mode="detail"`. All filtering happens server-side; the remote never
-filters or sorts to "fix" results, because eligibility must be provable in SQL.
+The catalog remote renders product and clearly labeled fictional service cards from the
+`CatalogItem` records it receives. Detail view is a route in the shell (`/catalog/:id`) that
+renders the remote in detail mode. Filtering happens server-side. The shell owns the cart and
+persists only item IDs and quantities; after reload it fetches current authoritative records.
+Unavailable/deleted items are shown as unavailable and excluded from subtotals. Quantity is
+bounded to 1–99, totals are checked integer-cent USD arithmetic, and adding a service does not
+book an appointment. The remote never mutates cart state itself.
 
 ## 7. Build, state, and quality defaults
 

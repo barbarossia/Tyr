@@ -1,0 +1,36 @@
+<section class="assistant" aria-labelledby="assistant-heading">
+  <header>
+    <h2 id="assistant-heading">Shopping assistant</h2>
+    @if (snapshot?.busy) {
+      <p role="status">Thinking…</p>
+    }
+  </header>
+
+  @if (snapshot?.notice; as notice) {
+    <p class="notice" [attr.data-kind]="notice.kind" role="status">{{ notice.text }}</p>
+  }
+
+  @if (snapshot) {
+    <ol class="transcript" aria-label="Conversation">
+      @for (message of snapshot.messages; track message.turnId + message.role) {
+        <li [class.shopper]="message.role === 'user'">
+          <strong>{{ message.role === 'user' ? 'You' : 'Tyr' }}</strong>
+          <p>{{ message.text }}</p>
+        </li>
+      } @empty {
+        <li class="empty">Ask for help finding the right item for your pet.</li>
+      }
+    </ol>
+  } @else {
+    <p class="empty">Ask for help finding the right item for your pet.</p>
+  }
+
+  @if (skills.length > 0) {
+    <p class="capabilities">I can help with:</p>
+    <ul class="skills">
+      @for (skill of skills; track skill.id) {
+        <li [title]="skill.description">{{ skill.name }}</li>
+      }
+    </ul>
+  }
+</section>

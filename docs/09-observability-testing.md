@@ -34,7 +34,7 @@ need a time-series store, and adding one would be untested surface. What the rev
 
 ## 3. Test matrix
 
-A1–A6 refer to the acceptance criteria in [01 §Acceptance traceability](01-overview.md#acceptance-traceability).
+A1–A11 refer to the acceptance criteria in [01 §Acceptance traceability](01-overview.md#acceptance-traceability).
 
 | ID | Layer | Test | Asserts | Covers |
 | --- | --- | --- | --- | --- |
@@ -60,10 +60,18 @@ A1–A6 refer to the acceptance criteria in [01 §Acceptance traceability](01-ov
 | T20 | ops | `db/test_seed_idempotent.py` | Running seed twice changes no rows and keeps the checksum | A6 |
 | T21 | security | `api/test_rate_limit.py` | 31st turn in a minute returns 429 with `Retry-After` | A4 |
 | T22 | security | `test_log_redaction.py` | Canary message, cookie value, and tokens never appear in captured logs | A5 |
+| T23 | unit | `cart/cart.spec.ts` | Rejects quantities outside 1–99 and calculates totals with checked integer cents | A8 |
+| T24 | component/e2e | `cart/reload.spec.ts` | Reload rehydrates current items; missing/unavailable entries are flagged and excluded from totals | A8 |
+| T25 | component | `catalog/*.spec.ts` | Products and fictional services have distinct labels; unavailable items cannot be added or imply booking | A9 |
+| T26 | contract | `api/test_catalog_items.py` | Category/detail reads return authoritative product and service shapes and filter by `kind` | A7 |
+| T27 | integration | `turn/test_preference_provenance.py` | Current > checkpoint > saved default; only applied values are labeled; clear removes defaults | A10 |
+| T28 | integration | `turn/test_policy_resume.py` | A policy interruption answers with policy evidence and retains the pending shop question | A1 |
+| T29 | unit/integration | `turn/test_deadline.py` | Chat repair/provider/embedding ceilings and total deadline are enforced | A11 |
+| T30 | build | H01 foundation checks | API builds; Python import/lint/start checks pass; shell and both remotes build independently | M0 |
 
 Map check: every row of the acceptance table in [01](01-overview.md#acceptance-traceability)
-names at least one test here; every test names the criterion it protects. A test without a
-criterion is deleted or the criterion is amended.
+names at least one test here; every test names the criterion or milestone it protects. A test
+without a criterion is deleted or the criterion is amended.
 
 ## 4. Deterministic fixtures
 

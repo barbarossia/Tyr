@@ -83,8 +83,9 @@ Timeouts and limits to set explicitly (defaults are not a design):
 
 | Setting | Value | Reason |
 | --- | --- | --- |
-| Worker → API response timeout | 30 s | Above the API's 15 s harness timeout + overhead |
-| API → harness client timeout | 15 s | One model call, bounded |
+| Worker → API response timeout | 30 s | Above the API's 23 s harness timeout + overhead |
+| Harness turn deadline | 20 s | Bounded extraction, retrieval, generation, and one repair allowance |
+| API → harness client timeout | 23 s | Leaves response overhead beyond the harness deadline |
 | Harness request body limit | 8 KB | A turn is text |
 | API request body limit | 2 KB | Reject oversized bodies before parsing |
 | Container max instances | 1 each | Demo cost; the session is not instance-affine, so scaling out is safe later |

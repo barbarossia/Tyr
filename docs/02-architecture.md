@@ -63,15 +63,16 @@ sequenceDiagram
   W->>A: same request + X-Request-Id
   A->>A: verify visitor cookie, ownership, rate limit, body
   A->>H: POST /internal/v1/sessions/{id}/turns<br/>+ X-Request-Id, X-Harness-Token
-  H->>D: SELECT session FOR UPDATE (revision check)
-  H->>D: SELECT transcript window, checkpoint, preferences
+  H->>D: BEGIN READ ONLY; read session/revision, replay row, checkpoint, transcript, preferences
+  H->>D: COMMIT read snapshot; release connection
   H->>H: route skill, assemble context
   H->>D: eligibility query (species/category/price/in_stock)
   H->>P: embed query (cached)
   H->>D: rank eligible rows by vector distance
-  H->>P: one chat completion with tool/evidence payload
+  H->>P: bounded extraction and answer-generation calls
   H->>H: validate structured output + citation IDs
-  H->>D: BEGIN; insert turn, update checkpoint, revision+1; COMMIT
+  H->>D: BEGIN; SELECT session FOR UPDATE; recheck owner/status/replay/revision
+  H->>D: insert turn, update checkpoint, retrieval events, preferences, revision+1; COMMIT
   H-->>A: result + revision
   A-->>W: response
   W-->>B: response
@@ -79,18 +80,15 @@ sequenceDiagram
 
 Ordering rules that the implementation must preserve:
 
-1. **Model calls happen outside the write transaction.** The transaction at step 8 contains
-   only inserts/updates. This is what makes a slow provider failure a clean retry instead of a
-   held lock.
-2. **Revision is checked before work and re-checked inside the transaction.** The `FOR UPDATE`
-   at step 2 reserves the session row; if `expectedRevision` no longer matches at commit time,
-   abort with `409`.
-3. **The transcript row and the checkpoint row commit together.** A stored user message
-   without its checkpoint would create a session that cannot resume; the reverse would create
-   a workflow with no visible question.
-4. **Retrieved evidence is recorded before generation completes.** `retrieval_events` is
-   written in the same transaction, so citations can be validated against what this turn
-   actually saw.
+1. **No row lock or connection is held during provider work.** A repeatable-read snapshot is
+   released before retrieval/model calls. Provider failure leaves no durable turn state.
+2. **Revision and ownership are rechecked under the commit lock.** The final transaction locks
+   the session and checks status, visitor, replay ID, and expected revision before writing.
+3. **Turn, checkpoint, evidence IDs, explicit preference updates, and revision commit together.**
+   The turn row stores the shopper input and complete assistant result; reads expand it into
+   user/assistant transcript messages.
+4. **Only evidence actually retrieved for the turn is persisted.** Citation IDs are validated
+   against that set before commit.
 
 ## 3. Session lifecycle
 
@@ -117,11 +115,14 @@ stateDiagram-v2
 
 | Hop | Header | Rule |
 | --- | --- | --- |
-| Browser → Worker | `X-Request-Id` optional | If absent, Worker mints a UUIDv7 |
-| Worker → API | `X-Request-Id` | Forwarded unchanged; API rejects requests without it |
+| Browser → Worker | `X-Request-Id` optional | Edge/API mints UUIDv7 if absent; supplied IDs are validated |
+| Worker → API | `X-Request-Id` | Forwarded unchanged; API ensures one exists |
 | API → Harness | `X-Request-Id` | Same value; harness includes it in every log line |
 | Harness → DB | `turns.request_id`, `retrieval_events.request_id` | Stored, so a stored answer is traceable to the request that made it |
 | Response | `X-Request-Id` echoed | Reviewer can copy one ID from the browser network tab |
+
+Turn call ceilings and compatible edge/API/harness deadlines are defined in
+[the v1 contracts](contracts/v1.md).
 
 Log line schema (both services, JSON):
 

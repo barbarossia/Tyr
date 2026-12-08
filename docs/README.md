@@ -58,7 +58,10 @@ M0; bumps are a deliberate, reviewed change.
 
 ## Status
 
-A partial application scaffold is preserved in commit `0d189cd` on
-`feature/implement-shop-assistant`. Python lint and formatting checks passed; full builds,
-runtime tests, and deployment remain unverified. Implementation is stopped at the user's
-request. See [the revised plan](11-revised-implementation-plan.md) for the remaining work.
+A partial application scaffold was preserved in commit `0d189cd` on
+`feature/implement-shop-assistant`. H00 contracts (`docs/contracts/v1.md`) and the H01
+foundation (`docs/handoffs/H01-result.md`) are implemented, with harness server startup still
+pending a local PostgreSQL instance. Wave 2 (`H02`, `H05`, `H06`) is authorized on the current
+integration branch; hosted deployment (`H10`) is not authorized. See [the revised
+plan](11-revised-implementation-plan.md) and [execution handoff](12-agent-execution-plan.md)
+for the current scope.

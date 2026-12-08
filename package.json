@@ -5,12 +5,14 @@
   "packageManager": "pnpm@10.28.0",
   "engines": {"node": ">=24.0.0 <25"},
   "scripts": {
-    "build": "npm run build:web",
-    "build:web": "cd web && ng build shell && ng build assistant && ng build catalog && node ../scripts/assemble_remotes.mjs",
+    "build": "pnpm run build:web",
+    "build:web": "node scripts/build-web.mjs",
+    "build:api": "dotnet build api/Tyr.Api/Tyr.Api.csproj",
+    "dev:api": "dotnet run --project api/Tyr.Api/Tyr.Api.csproj",
     "start": "node scripts/serve.mjs",
     "test:e2e": "playwright test",
     "test:unit": "node --test scripts/*.test.mjs",
-    "typecheck": "tsc --noEmit -p web/tsconfig.json",
+    "typecheck": "node scripts/build-web.mjs --typecheck",
     "dev:db": "node scripts/dev-db.mjs"
   },
   "dependencies": {

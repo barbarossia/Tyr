@@ -47,30 +47,22 @@ CREATE TABLE tyr.visitors (
 
 -- ---------- conversation ----------
 CREATE TABLE tyr.sessions (
-  session_id        uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  session_id        uuid PRIMARY KEY,
   visitor_id        uuid NOT NULL REFERENCES tyr.visitors(visitor_id),
   status            text NOT NULL DEFAULT 'active' CHECK (status IN ('active','closed')),
   revision          integer NOT NULL DEFAULT 0 CHECK (revision >= 0),
-  active_skill      text,
-  workflow_version  text,
-  collected_fields  jsonb NOT NULL DEFAULT '{}'::jsonb,
-  pending_question  jsonb,
   created_at        timestamptz NOT NULL DEFAULT now(),
-  updated_at        timestamptz NOT NULL DEFAULT now(),
-  closed_at         timestamptz
+  updated_at        timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX sessions_by_visitor ON tyr.sessions (visitor_id, updated_at DESC);
 
 CREATE TABLE tyr.turns (
   session_id    uuid NOT NULL REFERENCES tyr.sessions(session_id) ON DELETE CASCADE,
   turn_id       uuid NOT NULL,
-  seq           integer NOT NULL,
-  role          text NOT NULL CHECK (role IN ('user','assistant')),
-  text          text NOT NULL,
-  citations     jsonb NOT NULL DEFAULT '[]'::jsonb,
-  products      jsonb NOT NULL DEFAULT '[]'::jsonb,
-  fallback      text,
-  request_id    text NOT NULL,
+  seq           integer NOT NULL CHECK (seq > 0),
+  user_text     text NOT NULL,
+  result        jsonb NOT NULL,           -- complete successful assistant result for exact replay
+  request_id    uuid NOT NULL,
   request_hash  text NOT NULL,           -- sha256(message) for turn_id reuse detection
   created_at    timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (session_id, turn_id),
@@ -79,19 +71,14 @@ CREATE TABLE tyr.turns (
 CREATE INDEX turns_by_session_seq ON tyr.turns (session_id, seq);
 
 CREATE TABLE tyr.checkpoints (
-  checkpoint_id    uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  session_id       uuid NOT NULL REFERENCES tyr.sessions(session_id) ON DELETE CASCADE,
+  session_id       uuid PRIMARY KEY REFERENCES tyr.sessions(session_id) ON DELETE CASCADE,
   skill            text NOT NULL,
   workflow_version text NOT NULL,
-  state            text NOT NULL CHECK (state IN ('collecting','answering')),
+  state            text NOT NULL CHECK (state IN ('idle','collecting','answering')),
   fields           jsonb NOT NULL DEFAULT '{}'::jsonb,
-  pending_question jsonb,
-  superseded_by    uuid REFERENCES tyr.checkpoints(checkpoint_id),
-  created_at       timestamptz NOT NULL DEFAULT now(),
+  pending_question text,
   updated_at       timestamptz NOT NULL DEFAULT now()
 );
-CREATE UNIQUE INDEX one_active_checkpoint
-  ON tyr.checkpoints (session_id) WHERE superseded_by IS NULL;
 
 CREATE TABLE tyr.preferences (
   visitor_id uuid NOT NULL REFERENCES tyr.visitors(visitor_id),
@@ -104,14 +91,14 @@ CREATE TABLE tyr.preferences (
 
 CREATE TABLE tyr.retrieval_events (
   event_id      bigserial PRIMARY KEY,
-  request_id    text NOT NULL,
-  session_id    uuid NOT NULL REFERENCES tyr.sessions(session_id) ON DELETE CASCADE,
+  request_id    uuid NOT NULL,
+  session_id    uuid NOT NULL,
   turn_id       uuid NOT NULL,
   kind          text NOT NULL CHECK (kind IN ('product','policy')),
-  query         text NOT NULL,
   filters       jsonb NOT NULL DEFAULT '{}'::jsonb,
   evidence_ids  text[] NOT NULL,
-  created_at    timestamptz NOT NULL DEFAULT now()
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  FOREIGN KEY (session_id, turn_id) REFERENCES tyr.turns(session_id, turn_id) ON DELETE CASCADE
 );
 CREATE INDEX retrieval_by_turn ON tyr.retrieval_events (session_id, turn_id);
 
@@ -119,23 +106,23 @@ CREATE INDEX retrieval_by_turn ON tyr.retrieval_events (session_id, turn_id);
 CREATE TABLE tyr.products (
   product_id   text PRIMARY KEY,
   name         text NOT NULL,
-  species      text[] NOT NULL CHECK (species <@ ARRAY['cat','dog','bird','fish','small-pet']),
+  species      text[] NOT NULL CHECK (cardinality(species) > 0 AND species <@ ARRAY['cat','dog','bird','fish','small-pet']),
   category     text NOT NULL CHECK (category IN ('toy','food','bed','litter','grooming','travel')),
+  kind         text NOT NULL DEFAULT 'product' CHECK (kind IN ('product','service')),
   price_cents  integer NOT NULL CHECK (price_cents > 0),
-  currency     char(3) NOT NULL DEFAULT 'USD',
+  currency     text NOT NULL DEFAULT 'USD' CHECK (currency = 'USD'),
   in_stock     boolean NOT NULL DEFAULT true,
   summary      text NOT NULL,
   image_alt    text NOT NULL,
   attributes   jsonb NOT NULL DEFAULT '{}'::jsonb
 );
-CREATE INDEX products_eligibility ON tyr.products (category, price_cents) INCLUDE (species, in_stock);
+CREATE INDEX products_eligibility ON tyr.products (category, price_cents) INCLUDE (species, in_stock, kind);
 
 CREATE TABLE tyr.policy_documents (
   doc_id     text PRIMARY KEY,
   title      text NOT NULL,
   topic      text NOT NULL CHECK (topic IN ('returns','shipping','food','grooming')),
-  version    text NOT NULL,
-  updated_at timestamptz NOT NULL DEFAULT now()
+  version    text NOT NULL
 );
 
 CREATE TABLE tyr.policy_passages (
@@ -152,8 +139,7 @@ CREATE TABLE tyr.embedding_models (
   model_id   text PRIMARY KEY,          -- 'text-embedding-3-small', 'deterministic-v1'
   provider   text NOT NULL,
   dimension  integer NOT NULL CHECK (dimension = 1536),
-  metric     text NOT NULL DEFAULT 'cosine' CHECK (metric = 'cosine'),
-  created_at timestamptz NOT NULL DEFAULT now()
+  metric     text NOT NULL DEFAULT 'cosine' CHECK (metric = 'cosine')
 );
 
 CREATE TABLE tyr.product_embeddings (
@@ -177,15 +163,23 @@ CREATE TABLE tyr.seed_versions (
 );
 ```
 
-`turns.request_hash` is what lets the harness distinguish "retry of the same turn" (return the
-stored result) from "same `turnId`, different content" (409 `turn_id_reused`).
+The table definition above is the current migration's turn/checkpoint shape: one `turns` row
+contains the shopper input and complete assistant result; the snapshot layer expands it into
+two messages. The `migrate` runner bootstraps `schema_migrations` before applying migration
+files. Preserve `0001_init.sql`; if it has been applied to a non-disposable database, corrections
+must use a new migration.
+
+`turns.request_hash` distinguishes a retry of the same normalized message (return the stored
+result) from reuse of the same `turnId` with different content (409 `turn_id_reused`).
+`products.kind` distinguishes physical products from fictional services; `in_stock` means
+available for either. Cart persistence is client-side and stores item IDs/quantities only.
 
 ## 3. Invariants the schema enforces
 
 | Invariant | Mechanism |
 | --- | --- |
-| One active checkpoint per session | Partial unique index `one_active_checkpoint` |
-| One assistant result per turn | `PRIMARY KEY (session_id, turn_id)` |
+| At most one current checkpoint per session | `checkpoints.session_id` primary key |
+| One complete result per turn | `PRIMARY KEY (session_id, turn_id)` |
 | Ordered transcript with no gaps | `UNIQUE (session_id, seq)` |
 | Preferences are visitor-scoped and explicit-only | `PRIMARY KEY (visitor_id, key)`, `CHECK (source = 'explicit')` |
 | Only supported preference keys | `CHECK` on `key` |

@@ -1,0 +1,24 @@
+<section class="catalog" aria-label="Available products and services">
+  @if (loading) {
+    <p role="status">Loading the catalog…</p>
+  } @else if (products.length === 0) {
+    <p>No catalog items are available right now.</p>
+  } @else {
+    <ul class="products">
+      @for (product of products; track product.productId) {
+        <li class="product" [class.selected]="product.productId === selectedProductId">
+          <article>
+            <p class="kind">{{ product.kind }} · {{ product.category }}</p>
+            <h2>{{ product.name }}</h2>
+            <p>{{ product.summary }}</p>
+            <p class="price">{{ product.priceCents / 100 | currency:'USD' }}</p>
+            <p [class.unavailable]="!product.inStock">
+              {{ product.inStock ? 'Available' : 'Currently unavailable' }}
+            </p>
+            <p class="species">For: {{ product.species.join(', ') }}</p>
+          </article>
+        </li>
+      }
+    </ul>
+  }
+</section>

@@ -1,0 +1,41 @@
+:host {
+  display: block;
+}
+
+.products {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  list-style: none;
+  padding: 0;
+}
+
+.product {
+  border: 1px solid #d5dfd8;
+  border-radius: 0.75rem;
+  padding: 1rem;
+}
+
+.product.selected {
+  border-color: #315f42;
+  box-shadow: 0 0 0 2px #315f42;
+}
+
+.product h2 {
+  font-size: 1.1rem;
+}
+
+.kind,
+.species {
+  color: #52635a;
+  font-size: 0.875rem;
+}
+
+.price {
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.unavailable {
+  color: #8a241c;
+}

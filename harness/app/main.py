@@ -161,3 +161,6 @@ def create_app(settings: Settings | None = None):
         await app.state.memory.delete(visitorId, key)
 
     return app
+
+
+app = create_app()

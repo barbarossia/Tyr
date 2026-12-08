@@ -75,7 +75,7 @@ inputs:
     type: integer
     minimum: 100
     maximum: 50000
-    required: false
+    required: true
     question: "Do you have a budget in mind?"
   - name: budgetInclusive
     type: boolean
@@ -371,12 +371,16 @@ use.
 
 ## 7. Generation and citation validation
 
-One model call per turn, strict structured output:
+Two primary model calls per guided turn (constraint extraction and answer generation), strict
+structured output, and at most one repair call total. A greeting, missing-field question, empty
+catalog result, or deterministic rule response may finish without answer generation. Unfiltered
+catalog browsing does not require the guided workflow's budget question. Hard call ceilings and
+the overall deadline are in [the v1 contracts](contracts/v1.md).
 
 ```jsonc
 // contract ProductRecommendationSet
 {
-  "answer": "string, ≤ 500 chars, must cite [Pn]/[Dn]",
+  "answer": "string, ≤ 1,500 chars, must cite [Pn]/[Dn]",
   "citations": ["P1", "D1"],
   "preferencesApplied": ["preferredSpecies"],
   "followUp": { "text": "string", "kind": "clarify|suggest" } // or null
@@ -407,8 +411,8 @@ The transaction boundary in one place:
 ```python
 async def handle_turn(req: TurnRequest) -> TurnResult:
     async with pool.acquire() as conn:
-        async with conn.transaction():
-            session = await repo.lock_session(conn, req.session_id, req.visitor_id)   # SELECT ... FOR UPDATE
+        async with conn.transaction(isolation="repeatable_read", readonly=True):
+            session = await repo.read_session(conn, req.session_id, req.visitor_id)
             if session is None:
                 raise NotFound("session_not_found")
             prior = await repo.find_turn(conn, req.session_id, req.turn_id)
@@ -418,16 +422,22 @@ async def handle_turn(req: TurnRequest) -> TurnResult:
                 return prior.result(replayed=True)          # same body, no new work
             if session.revision != req.expected_revision:
                 raise Conflict("stale_revision", current_revision=session.revision)
-
             checkpoint = await repo.load_checkpoint(conn, session)
-            # lock released here is NOT allowed: commit path re-checks revision
-            ...
+            context = await repo.load_context(conn, session, checkpoint)
+    # Release the snapshot connection before retrieval and provider work.
 
     # model calls and retrieval happen outside any transaction
     result, evidence = await execute_turn(...)
 
-    async with conn.transaction():
+    async with pool.acquire() as conn:
+      async with conn.transaction():
         recheck = await repo.lock_session(conn, req.session_id, req.visitor_id)
+        # Recheck ownership, active status, duplicate ID, and revision under the lock.
+        prior = await repo.find_turn(conn, req.session_id, req.turn_id)
+        if prior:
+            if prior.request_hash != hash(req.message):
+                raise Conflict("turn_id_reused")
+            return prior.result(replayed=True)
         if recheck.revision != req.expected_revision:
             raise Conflict("stale_revision", current_revision=recheck.revision)
         await repo.insert_turn(conn, ..., request_id=req.request_id)
@@ -439,8 +449,12 @@ async def handle_turn(req: TurnRequest) -> TurnResult:
 
 Rules:
 
-- The provider is never called while a row lock is held. A 10 s model call must not block the
-  second tab.
+- The provider is never called while a row lock or read connection is held. A slow provider
+  must not block another tab or exhaust the connection pool.
+- A policy interruption answers from policy evidence, then returns the pending shopping
+  question with the existing checkpoint unchanged.
+- Guided recommendations collect a budget before catalog retrieval. Unfiltered catalog browse
+  remains available without a budget.
 - `turn_id` is the durable idempotency key, scoped to the session. It is the direct application
   of `W14`'s idempotency lesson: the durable effect (the model call, the retrieval) can happen
   before the state update, so the state update must be replay-safe.

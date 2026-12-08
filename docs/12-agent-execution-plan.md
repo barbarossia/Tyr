@@ -14,6 +14,8 @@ An agent starts only after the user assigns a task and authorizes its execution.
 - Current design corrections and remaining scope:
   [Revised implementation plan](11-revised-implementation-plan.md).
 - This is a personal repository. No enterprise tickets or `master` branch are required.
+- H00–H10 are eleven work-item owners; the coordinator is the twelfth role. The coordinator owns
+  integration and shared status, not concurrent implementation edits.
 - Existing implementation is partial. Python lint and formatting passed previously;
   application builds, database tests, browser tests, Compose, and deployment are unverified.
 
@@ -25,6 +27,8 @@ Do not assume that `e540c64` contains this handoff document or future dependency
 ## Instructions for the coordinator
 
 1. Confirm which tasks the user authorizes. Keep hosted deployment separate from local work.
+   H00 and H01 are integrated first; Wave 2 (`H02`, `H05`, `H06`) is currently authorized, and
+   `H10` is not authorized.
 2. Fetch the remote, inspect the working tree, and record the integration branch's current SHA.
 3. Assign each task a named owner, its base SHA, a separate branch/worktree, and its report path.
 4. Run only the tasks whose prerequisites are complete. Use the wave schedule below.

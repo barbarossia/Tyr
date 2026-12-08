@@ -6,8 +6,10 @@ use this plan for execution. [`agent.md`](../agent.md) remains the requirements 
 
 ## Current state and authorization
 
-- Implementation is stopped at the user's request. Saving this plan does not authorize
-  further implementation. Resume code changes only when the user requests them.
+- H00 contracts are complete, and the H01 foundation builds and passes local frontend/API smoke
+  checks (harness uvicorn startup remains pending a local PostgreSQL instance). The user has
+  authorized Wave 2 (`H02`, `H05`, `H06`) on the current integration branch. Hosted deployment
+  (`H10`) is not authorized.
 - Preserve the existing scaffold. Commit `0d189cd` on
   `feature/implement-shop-assistant` contains the partial implementation and was pushed
   to the remote. Do not roll it back as part of planning.
@@ -17,8 +19,9 @@ use this plan for execution. [`agent.md`](../agent.md) remains the requirements 
   integration tests, browser tests, Compose startup, and hosted deployment were not verified.
 - The frontend, public API entry point, full deployment configuration, and test suites remain
   incomplete. The scaffold is not a runnable completed application.
-- This is a personal repository. Use `main` as the base and an ordinary feature branch.
-  Enterprise ticket requirements and `master` branch conventions do not apply.
+- This is a personal repository. Use the current integration branch and exact accepted
+  prerequisite SHA for the authorized H00/H01 work; do not switch to `main` without an updated
+  coordination decision. Enterprise ticket requirements and `master` conventions do not apply.
 
 ## Scope
 
